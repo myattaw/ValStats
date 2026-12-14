@@ -155,7 +155,7 @@ class ValorantServiceTest {
                 "na", "Player", "NA1", "known-puuid", 10);
 
         assertEquals(200, response.get("status"));
-        verify(playerCacheService).storePlayerProfile("known-puuid", "Player", "NA1", "na");
+        verify(playerCacheService).storeUnverifiedIdentity("known-puuid", "Player", "NA1", "na");
         verify(refreshQueuePublisher).enqueue(argThat((RefreshJob job) ->
                 "PROFILE".equals(job.kind()) && "known-puuid".equals(job.puuid())));
         verifyNoInteractions(apiClient, apiRequestQueue);
@@ -184,6 +184,7 @@ class ValorantServiceTest {
     @Test
     void playerIdentityUsesObservedScoreboardNameWithoutHenrik() {
         when(playerCacheService.getCachedIdentity("known-puuid")).thenReturn(Optional.empty());
+        when(playerCacheService.isCurrentNameOwner("known-puuid", "Player", "NA1")).thenReturn(true);
         when(playerCacheService.getPlayerNameHistory("known-puuid")).thenReturn(java.util.List.of(Map.of(
                 "name", "Player", "tag", "NA1", "lastSeen", 123L)));
         when(refreshQueuePublisher.isConfigured()).thenReturn(true);
@@ -194,7 +195,7 @@ class ValorantServiceTest {
         Map<String, Object> response = service.getPlayerIdentity("known-puuid");
 
         assertEquals(200, response.get("status"));
-        verify(playerCacheService).storePlayerProfile("known-puuid", "Player", "NA1", "na");
+        verify(playerCacheService).storeUnverifiedIdentity("known-puuid", "Player", "NA1", "na");
         verify(refreshQueuePublisher).enqueue(argThat((RefreshJob job) -> "PROFILE".equals(job.kind())));
         verifyNoInteractions(apiClient, apiRequestQueue);
     }

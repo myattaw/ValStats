@@ -117,6 +117,37 @@ class PlayerCacheServiceTest {
                 .shouldBackfillNameHistory("player-puuid"));
     }
 
+    @Test
+    void lookupForANameThePlayerNoLongerUsesIsDroppedInsteadOfReturned() {
+        // LOOKUP#oldname#na1 still points at player A, but A's profile says "NewName".
+        when(dynamoDbClient.getItem(org.mockito.ArgumentMatchers.any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder().item(Map.of(
+                        "puuid", AttributeValue.fromS("player-a"))).build())
+                .thenReturn(GetItemResponse.builder().item(Map.of(
+                        "name", AttributeValue.fromS("NewName"),
+                        "tag", AttributeValue.fromS("NA1"))).build());
+
+        assertTrue(new PlayerCacheService(dynamoDbClient).getPuuidByNameTag("OldName", "NA1").isEmpty());
+
+        verify(dynamoDbClient).deleteItem(org.mockito.ArgumentMatchers.argThat(
+                (software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest request) ->
+                        "LOOKUP#oldname#na1".equals(request.key().get("PK").s())
+                                && "player-a".equals(request.expressionAttributeValues().get(":puuid").s())));
+    }
+
+    @Test
+    void lookupStillMatchingTheProfileIsReturnedRegardlessOfCase() {
+        when(dynamoDbClient.getItem(org.mockito.ArgumentMatchers.any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder().item(Map.of(
+                        "puuid", AttributeValue.fromS("player-a"))).build())
+                .thenReturn(GetItemResponse.builder().item(Map.of(
+                        "name", AttributeValue.fromS("Rages"),
+                        "tag", AttributeValue.fromS("1337"))).build());
+
+        assertEquals("player-a", new PlayerCacheService(dynamoDbClient)
+                .getPuuidByNameTag("rages", "1337").orElseThrow());
+    }
+
     private GetItemResponse nameScanState(String status, Instant updatedAt) {
         return GetItemResponse.builder().item(Map.of(
                 "status", AttributeValue.fromS(status),

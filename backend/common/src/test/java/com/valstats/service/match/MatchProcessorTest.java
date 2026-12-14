@@ -89,6 +89,18 @@ class MatchProcessorTest {
         verify(recorder).record("target-puuid", "PreviousTargetName", "OLD1", observedAt);
     }
 
+    @Test
+    void matchesOfWhoeverNowOwnsTheNameAreNeverStoredUnderAnotherPuuid() {
+        // A job still carrying a player's old name gets the new owner's matches.
+        var db = mock(DynamoDbClient.class);
+        var processor = new MatchProcessor(db, List.of());
+
+        org.junit.jupiter.api.Assertions.assertNull(processor.storedMatchItem(match(), "renamed-puuid"));
+        org.junit.jupiter.api.Assertions.assertFalse(processor.processStoredMatchSummary(match(), "renamed-puuid"));
+        assertTrue(processor.storedMatchItem(match(), "target-puuid") != null);
+        org.mockito.Mockito.verifyNoInteractions(db);
+    }
+
     private StoredMatchesResponse.StoredMatch match() {
         return new StoredMatchesResponse.StoredMatch(
                 new StoredMatchesResponse.Meta(

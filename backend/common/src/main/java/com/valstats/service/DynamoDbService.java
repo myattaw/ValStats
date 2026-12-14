@@ -225,52 +225,14 @@ public class DynamoDbService {
 
 
             // PAGINATION AFTER FILTERING
-            if (!allItems.isEmpty()) {
-                int startIndex = Math.max(0, (page - 1) * size);
-                int endIndex = Math.min(startIndex + size, allItems.size());
-
-                return startIndex >= allItems.size()
-                        ? Collections.emptyList()
-                        : allItems.subList(startIndex, endIndex);
-            }
-
-            // =========================
-            // FALLBACK (OLD SCHEMA)
-            // =========================
-            List<Map<String, AttributeValue>> fallbackItems = new ArrayList<>();
-            Map<String, AttributeValue> scanLastKey = null;
-
-            do {
-                ScanRequest.Builder scanBuilder = ScanRequest.builder()
-                        .tableName(tableName)
-                        .filterExpression("begins_with(PK, :prefix) AND SK = :marker")
-                        .expressionAttributeValues(Map.of(
-                                ":prefix", AttributeValue.fromS("PLAYER#" + puuid + "#MATCH#"),
-                                ":marker", AttributeValue.fromS("MARKER")
-                        ));
-
-                if (scanLastKey != null && !scanLastKey.isEmpty()) {
-                    scanBuilder.exclusiveStartKey(scanLastKey);
-                }
-
-                ScanResponse fallback = dbClient.scan(scanBuilder.build());
-                fallbackItems.addAll(fallback.items());
-                scanLastKey = fallback.lastEvaluatedKey();
-
-            } while (scanLastKey != null && !scanLastKey.isEmpty());
-
-            // sort fallback
-            fallbackItems.sort((a, b) -> Long.compare(
-                    b.containsKey("gameStart") ? Long.parseLong(b.get("gameStart").n()) : 0L,
-                    a.containsKey("gameStart") ? Long.parseLong(a.get("gameStart").n()) : 0L
-            ));
-
+            // A player with no match rows simply has no history yet. A legacy
+            // full-table Scan fallback used to run here; no legacy rows remain,
+            // and the scan added 5-9 seconds to every new-account page load.
             int startIndex = Math.max(0, (page - 1) * size);
-            int endIndex = Math.min(startIndex + size, fallbackItems.size());
-
-            return startIndex >= fallbackItems.size()
+            int endIndex = Math.min(startIndex + size, allItems.size());
+            return startIndex >= allItems.size()
                     ? Collections.emptyList()
-                    : fallbackItems.subList(startIndex, endIndex);
+                    : allItems.subList(startIndex, endIndex);
 
         } catch (DynamoDbException e) {
             LOG.error("Error getting stored matches for player: {}", puuid, e);

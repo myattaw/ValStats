@@ -30,11 +30,13 @@ public class RefreshJobProcessor {
 
     public void process(RefreshJob job) {
         if (job != null && "PROFILE".equalsIgnoreCase(job.kind())) {
-            if (isBlank(job.puuid()) || isBlank(job.name()) || isBlank(job.tag())) {
+            if (isBlank(job.puuid())) {
                 throw new IllegalArgumentException("Profile job is missing required player fields");
             }
-            var response = requestQueue.execute("account for " + job.name() + "#" + job.tag(),
-                    () -> apiClient.getAccount(job.name(), job.tag()));
+            // Look the account up by PUUID: the name on the job may be stale (the
+            // player renamed) or may already belong to a different account.
+            var response = requestQueue.execute("account for PUUID " + job.puuid(),
+                    () -> apiClient.getAccountByPuuid(job.puuid()));
             if (response != null && response.get("data") instanceof java.util.Map<?, ?> data) {
                 profileWriter.store(data, job.puuid(), job.name(), job.tag(), job.region());
             }

@@ -51,7 +51,7 @@ public class MatchProcessor {
     }
 
     private boolean processStoredMatchSummary(StoredMatchesResponse.StoredMatch match, String puuid, boolean includeInsights) {
-        if (match == null || match.meta() == null || match.stats() == null) {
+        if (match == null || match.meta() == null || match.stats() == null || !belongsTo(match, puuid)) {
             return false;
         }
 
@@ -272,8 +272,19 @@ public class MatchProcessor {
         return accepted;
     }
 
+    /**
+     * Henrik's name-based endpoints answer for whoever owns a Riot ID now. After a
+     * rename, or when another account takes an old name, a job that still carries
+     * the old name receives a different player's matches. Never store those rows
+     * under this player's PUUID.
+     */
+    static boolean belongsTo(StoredMatchesResponse.StoredMatch match, String puuid) {
+        String owner = match.stats() == null || match.stats().puuid() == null ? "" : match.stats().puuid().trim();
+        return owner.isEmpty() || owner.equalsIgnoreCase(puuid);
+    }
+
     Map<String, AttributeValue> storedMatchItem(StoredMatchesResponse.StoredMatch match, String puuid) {
-        if (match == null || match.meta() == null || match.stats() == null) return null;
+        if (match == null || match.meta() == null || match.stats() == null || !belongsTo(match, puuid)) return null;
         StoredMatchesResponse.Meta meta = match.meta();
         StoredMatchesResponse.Stats stats = match.stats();
         String matchId = str(meta.id());

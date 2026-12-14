@@ -23,12 +23,22 @@ public class PlayerCacheService {
     private static final String NAME_HISTORY_META_SK = "NAME_HISTORY_META_V3";
     private static final String NAME_HISTORY_CHECKPOINT_PREFIX = "NAME_HISTORY_CHECKPOINT_V3#";
 
+    /** How long a cached Riot ID is trusted before a background by-PUUID re-check. */
+    public static final long IDENTITY_REVALIDATE_SECONDS = 60L * 60;
+
     private final DynamoDbClient ddb;
+    private final AccountProfileWriter identityWriter;
     @Value("${dynamodb.table-name:valstats}")
     private String tableName = "valstats";
 
-    public PlayerCacheService(DynamoDbClient ddb) {
+    @jakarta.inject.Inject
+    public PlayerCacheService(DynamoDbClient ddb, AccountProfileWriter identityWriter) {
         this.ddb = ddb;
+        this.identityWriter = identityWriter;
+    }
+
+    public PlayerCacheService(DynamoDbClient ddb) {
+        this(ddb, new AccountProfileWriter(ddb));
     }
 
     /**
@@ -110,53 +120,36 @@ public class PlayerCacheService {
     /**
      * Store or update player profile with puuid lookup by name#tag.
      */
+    /**
+     * Store a name#tag -> puuid pair that Henrik's account endpoint just confirmed.
+     * Only call this with data fetched now; anything older must use
+     * {@link #storeObservedPlayerIdentity} so it cannot overwrite a newer name.
+     */
     public void storePlayerProfile(String puuid, String name, String tag, String region) {
-        storePlayerIdentity(puuid, name, tag, region);
+        identityWriter.moveIdentity(puuid, name, tag, region, Instant.now().getEpochSecond(), true);
         recordPlayerName(puuid, name, tag, Instant.now().getEpochSecond());
     }
 
-    /** Cache a player observed in a match while preserving the match timestamp in name history. */
+    /**
+     * Seed an identity from an unverified source (a client-supplied PUUID, or a
+     * name taken from history). It only fills in a player we know nothing about and
+     * is replaced by the next real observation or account fetch.
+     */
+    public void storeUnverifiedIdentity(String puuid, String name, String tag, String region) {
+        identityWriter.moveIdentity(puuid, name, tag, region, 0L, false);
+    }
+
+    /**
+     * Cache a player observed in a match. The match may be old, so this only
+     * records name history and fills in or advances the current identity; it
+     * never rolls a player back to a name they have since changed.
+     */
     public void storeObservedPlayerIdentity(
             String puuid, String name, String tag, String region, long observedAt) {
         if (puuid == null || puuid.isBlank() || name == null || name.isBlank()
                 || tag == null || tag.isBlank()) return;
-        storePlayerIdentity(puuid, name, tag, region);
+        identityWriter.moveIdentity(puuid, name, tag, region, observedAt, false);
         recordPlayerName(puuid, name, tag, observedAt);
-    }
-
-    private void storePlayerIdentity(String puuid, String name, String tag, String region) {
-        String now = Instant.now().toString();
-
-        // Store name#tag -> puuid lookup
-        String nameTag = (name + "#" + tag).toLowerCase();
-        Map<String, AttributeValue> lookupItem = new HashMap<>();
-        lookupItem.put("PK", AttributeValue.fromS("LOOKUP#" + nameTag));
-        lookupItem.put("SK", AttributeValue.fromS("PUUID"));
-        lookupItem.put("puuid", AttributeValue.fromS(puuid));
-        lookupItem.put("region", AttributeValue.fromS(region));
-        lookupItem.put("updatedAt", AttributeValue.fromS(now));
-
-        try {
-            // Update instead of replacing so concurrent identity resolution cannot
-            // erase enriched account fields such as card images and account level.
-            ddb.updateItem(UpdateItemRequest.builder()
-                    .tableName(tableName)
-                    .key(Map.of(
-                            "PK", AttributeValue.fromS("PLAYER#" + puuid),
-                            "SK", AttributeValue.fromS("PROFILE")))
-                    .updateExpression("SET puuid = :puuid, #n = :name, #t = :tag, #r = :region, updatedAt = :now")
-                    .expressionAttributeNames(Map.of("#n", "name", "#t", "tag", "#r", "region"))
-                    .expressionAttributeValues(Map.of(
-                            ":puuid", AttributeValue.fromS(puuid),
-                            ":name", AttributeValue.fromS(name),
-                            ":tag", AttributeValue.fromS(tag),
-                            ":region", AttributeValue.fromS(region),
-                            ":now", AttributeValue.fromS(now)))
-                    .build());
-            ddb.putItem(PutItemRequest.builder().tableName(tableName).item(lookupItem).build());
-        } catch (DynamoDbException e) {
-            LOG.error("Failed to store player profile: {}#{}", name, tag, e);
-        }
     }
 
     public void recordPlayerName(String puuid, String name, String tag, long observedAt) {
@@ -267,6 +260,9 @@ public class PlayerCacheService {
         data.put("tag", item.getOrDefault("tag", AttributeValue.fromS(tag)).s());
         data.put("region", item.getOrDefault("region", AttributeValue.fromS("na")).s());
         if (item.containsKey("accountLevel")) data.put("account_level", Long.parseLong(item.get("accountLevel").n()));
+        if (item.containsKey("identityObservedAt") && item.get("identityObservedAt").n() != null) {
+            data.put("identity_checked_at", Long.parseLong(item.get("identityObservedAt").n()));
+        }
         Map<String, String> card = new HashMap<>();
         for (String field : List.of("id", "small", "large", "wide")) {
             String attribute = "card" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
@@ -306,31 +302,62 @@ public class PlayerCacheService {
     public void storeAccountProfile(Map<?, ?> data, String fallbackName, String fallbackTag, String fallbackRegion) {
         String puuid = java.util.Objects.toString(data.get("puuid"), "");
         if (puuid.isBlank()) return;
-        String name = java.util.Objects.toString(data.get("name"), fallbackName);
-        String tag = java.util.Objects.toString(data.get("tag"), fallbackTag);
-        String region = java.util.Objects.toString(data.get("region"), fallbackRegion);
-        storePlayerProfile(puuid, name, tag, region);
+        identityWriter.store(data, puuid, fallbackName, fallbackTag, fallbackRegion);
+        recordPlayerName(puuid, java.util.Objects.toString(data.get("name"), fallbackName),
+                java.util.Objects.toString(data.get("tag"), fallbackTag), Instant.now().getEpochSecond());
+    }
 
-        Map<String, AttributeValue> values = new HashMap<>();
-        StringBuilder update = new StringBuilder("SET updatedAt = :now");
-        values.put(":now", AttributeValue.fromS(Instant.now().toString()));
-        if (data.get("account_level") instanceof Number level) {
-            update.append(", accountLevel = :level");
-            values.put(":level", AttributeValue.fromN(String.valueOf(level.longValue())));
+    /**
+     * True when no other account currently claims this player's cached name.
+     * A false result means the player has renamed and someone else took the old
+     * name, so the cached name must not be used to address this player.
+     */
+    public boolean isCurrentNameOwner(String puuid, String name, String tag) {
+        try {
+            GetItemResponse response = ddb.getItem(GetItemRequest.builder().tableName(tableName)
+                    .key(Map.of("PK", AttributeValue.fromS(AccountProfileWriter.lookupKey(name, tag)),
+                            "SK", AttributeValue.fromS("PUUID")))
+                    .projectionExpression("puuid").build());
+            return !response.hasItem() || !response.item().containsKey("puuid")
+                    || puuid.equals(response.item().get("puuid").s());
+        } catch (DynamoDbException e) {
+            LOG.warn("Could not verify name ownership for {}", puuid, e);
+            return true;
         }
-        if (data.get("card") instanceof Map<?, ?> card) {
-            for (String field : List.of("id", "small", "large", "wide")) {
-                String value = java.util.Objects.toString(card.get(field), "");
-                if (value.isBlank()) continue;
-                String token = ":card" + field;
-                update.append(", card").append(Character.toUpperCase(field.charAt(0)))
-                        .append(field.substring(1)).append(" = ").append(token);
-                values.put(token, AttributeValue.fromS(value));
-            }
+    }
+
+    /**
+     * Claims a background by-PUUID profile re-check when the cached Riot ID is
+     * older than {@link #IDENTITY_REVALIDATE_SECONDS}. Returns true at most once per
+     * interval, so concurrent page loads do not queue duplicate checks.
+     */
+    public boolean claimIdentityRevalidation(String puuid) {
+        long now = Instant.now().getEpochSecond();
+        long cutoff = now - IDENTITY_REVALIDATE_SECONDS;
+        try {
+            ddb.updateItem(UpdateItemRequest.builder().tableName(tableName)
+                    .key(Map.of("PK", AttributeValue.fromS("PLAYER#" + puuid), "SK", AttributeValue.fromS("PROFILE")))
+                    .updateExpression("SET identityCheckQueuedAt = :now")
+                    .conditionExpression("attribute_exists(PK) "
+                            + "AND (attribute_not_exists(identityObservedAt) OR identityObservedAt < :cutoff) "
+                            + "AND (attribute_not_exists(identityCheckQueuedAt) OR identityCheckQueuedAt < :cutoff)")
+                    .expressionAttributeValues(Map.of(
+                            ":now", AttributeValue.fromN(String.valueOf(now)),
+                            ":cutoff", AttributeValue.fromN(String.valueOf(cutoff))))
+                    .build());
+            return true;
+        } catch (ConditionalCheckFailedException fresh) {
+            return false;
+        } catch (DynamoDbException e) {
+            LOG.warn("Could not claim identity revalidation for {}", puuid, e);
+            return false;
         }
-        ddb.updateItem(UpdateItemRequest.builder().tableName(tableName)
-                .key(Map.of("PK", AttributeValue.fromS("PLAYER#" + puuid), "SK", AttributeValue.fromS("PROFILE")))
-                .updateExpression(update.toString()).expressionAttributeValues(values).build());
+    }
+
+    public static boolean identityIsStale(Map<String, Object> cachedAccount) {
+        Object checkedAt = cachedAccount.get("identity_checked_at");
+        return !(checkedAt instanceof Number number)
+                || Instant.now().getEpochSecond() - number.longValue() > IDENTITY_REVALIDATE_SECONDS;
     }
 
     public boolean shouldBackfillNameHistory(String puuid) {
@@ -421,19 +448,30 @@ public class PlayerCacheService {
      * Get puuid by name and tag.
      */
     public Optional<String> getPuuidByNameTag(String name, String tag) {
-        String nameTag = (name + "#" + tag).toLowerCase();
+        String lookupPk = AccountProfileWriter.lookupKey(name, tag);
 
         try {
             GetItemResponse response = ddb.getItem(GetItemRequest.builder()
                     .tableName(tableName)
                     .key(Map.of(
-                            "PK", AttributeValue.fromS("LOOKUP#" + nameTag),
+                            "PK", AttributeValue.fromS(lookupPk),
                             "SK", AttributeValue.fromS("PUUID")
                     ))
                     .build());
 
             if (response.hasItem() && response.item().containsKey("puuid")) {
-                return Optional.of(response.item().get("puuid").s());
+                String puuid = response.item().get("puuid").s();
+                // The lookup is only valid while that player's profile still carries
+                // this name. Otherwise the player renamed (and the name may now
+                // belong to someone else), so resolve it again through Henrik.
+                Optional<String> current = getCurrentNameTag(puuid);
+                if (current.isPresent() && !current.get().toLowerCase(java.util.Locale.ROOT)
+                        .equals((name + "#" + tag).toLowerCase(java.util.Locale.ROOT))) {
+                    LOG.info("Dropping stale lookup {}#{} -> {} (now {})", name, tag, puuid, current.get());
+                    identityWriter.releaseLookup(lookupPk, puuid);
+                    return Optional.empty();
+                }
+                return Optional.of(puuid);
             }
         } catch (DynamoDbException e) {
             LOG.error("Error looking up puuid for {}#{}", name, tag, e);

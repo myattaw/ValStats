@@ -309,7 +309,10 @@ public class ValorantService {
      */
     public Map<String, Object> getAccountDetails(String name, String tag) {
         Optional<Map<String, Object>> cached = playerCacheService.getCachedAccount(name, tag);
-        if (cached.isPresent()) return Map.of("status", 200, "data", cached.get());
+        if (cached.isPresent()) {
+            scheduleIdentityRevalidation(cached.get());
+            return Map.of("status", 200, "data", cached.get());
+        }
         Optional<Map<String, Object>> identity = playerCacheService.getCachedIdentity(name, tag);
         if (identity.isPresent() && refreshQueuePublisher.isConfigured()) {
             Map<String, Object> partial = identity.get();
@@ -319,6 +322,25 @@ public class ValorantService {
             return Map.of("status", 200, "data", partial);
         }
         return refreshAccountDetails(name, tag, "na");
+    }
+
+    /**
+     * A cached Riot ID can silently go stale when the player renames. Re-check it
+     * by PUUID in the background (at most once per interval) so renames are picked
+     * up and the old name stops resolving to this player.
+     */
+    private void scheduleIdentityRevalidation(Map<String, Object> account) {
+        if (!refreshQueuePublisher.isConfigured() || !PlayerCacheService.identityIsStale(account)) return;
+        String puuid = Objects.toString(account.get("puuid"), "");
+        if (puuid.isBlank() || !playerCacheService.claimIdentityRevalidation(puuid)) return;
+        try {
+            refreshQueuePublisher.enqueue(RefreshJob.profile(puuid,
+                    Objects.toString(account.get("region"), "na"),
+                    Objects.toString(account.get("name"), ""),
+                    Objects.toString(account.get("tag"), "")));
+        } catch (RuntimeException e) {
+            LOG.warn("Could not queue identity revalidation for {}", puuid, e);
+        }
     }
 
     private Map<String, Object> refreshAccountDetails(String name, String tag, String region) {
@@ -349,7 +371,8 @@ public class ValorantService {
         if (cachedAccount.isPresent()) {
             account = cachedAccount.get();
         } else if (knownPuuid != null && !knownPuuid.isBlank()) {
-            playerCacheService.storePlayerProfile(knownPuuid, name, tag, region);
+            // The PUUID is client-supplied: never let it displace a verified identity.
+            playerCacheService.storeUnverifiedIdentity(knownPuuid, name, tag, region);
             account = playerCacheService.getCachedIdentity(knownPuuid)
                     .orElseGet(() -> new HashMap<>(Map.of(
                             "puuid", knownPuuid, "name", name, "tag", tag,
@@ -501,9 +524,14 @@ public class ValorantService {
     }
 
     public Map<String, Object> getPlayerIdentity(String puuid) {
-        Optional<Map<String, Object>> cached = playerCacheService.getCachedIdentity(puuid)
+        // The cached name is usable only while no other account has claimed it.
+        // If someone else owns it now, this player renamed: ask Henrik by PUUID.
+        Optional<Map<String, Object>> stored = playerCacheService.getCachedIdentity(puuid)
                 .filter(identity -> !Objects.toString(identity.get("name"), "").isBlank()
                         && !Objects.toString(identity.get("tag"), "").isBlank());
+        Optional<Map<String, Object>> cached = stored.filter(identity -> playerCacheService.isCurrentNameOwner(
+                puuid, Objects.toString(identity.get("name"), ""), Objects.toString(identity.get("tag"), "")));
+        boolean knownToBeStale = stored.isPresent() && cached.isEmpty();
         if (cached.isPresent()) {
             Map<String, Object> identity = cached.get();
             return identityResponse(
@@ -514,13 +542,16 @@ public class ValorantService {
             );
         }
 
-        List<Map<String, Object>> observedNames = playerCacheService.getPlayerNameHistory(puuid);
+        List<Map<String, Object>> observedNames = knownToBeStale
+                ? List.of() : playerCacheService.getPlayerNameHistory(puuid);
         if (!observedNames.isEmpty()) {
             Map<String, Object> observed = observedNames.get(0);
             String name = Objects.toString(observed.get("name"), "");
             String tag = Objects.toString(observed.get("tag"), "");
-            if (!name.isBlank() && !tag.isBlank()) {
-                playerCacheService.storePlayerProfile(puuid, name, tag, "na");
+            if (!name.isBlank() && !tag.isBlank()
+                    && playerCacheService.isCurrentNameOwner(puuid, name, tag)) {
+                // A history entry is only a hint; the queued profile job confirms it by PUUID.
+                playerCacheService.storeUnverifiedIdentity(puuid, name, tag, "na");
                 if (refreshQueuePublisher.isConfigured()) {
                     refreshQueuePublisher.enqueue(RefreshJob.profile(puuid, "na", name, tag));
                 }

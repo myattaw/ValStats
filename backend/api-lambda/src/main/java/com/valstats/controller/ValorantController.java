@@ -201,6 +201,13 @@ public class ValorantController {
         return valorantService.getPlayerInsights(region, decode(name), decode(tag), seasonId, mode);
     }
 
+    @Get("/rank-history/{region}/{name}/{tag}")
+    public Map<String, Object> getRankHistory(
+            @PathVariable String region, @PathVariable String name, @PathVariable String tag,
+            @QueryValue(defaultValue = "all") String seasonId) {
+        return valorantService.getRankHistory(region, decode(name), decode(tag), seasonId);
+    }
+
     private String decode(String pathSegment) {
         return ApiGatewayPathCodec.decodeSegment(pathSegment);
     }

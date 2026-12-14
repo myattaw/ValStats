@@ -84,3 +84,25 @@ export interface PlayerInsightsData {
   opponents: PartnerRow[];
   social: { matchesAnalyzed: number; matchesConsidered: number; winRate: number };
 }
+
+export interface RankPoint {
+  matchId: string;
+  timestamp: number;
+  elo: number;
+  rrChange: number;
+  tier: number;
+  rankingInTier: number;
+  tierName: string;
+  seasonId: string;
+  seasonShort: string;
+  map: string;
+  agentId?: string;
+  agentName?: string;
+  result?: 'win' | 'loss' | 'draw' | '';
+  score?: string;
+}
+
+export interface RankHistoryData {
+  points: RankPoint[];
+  seasons: { id: string; short: string }[];
+}

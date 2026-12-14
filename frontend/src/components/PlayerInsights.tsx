@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Map as MapIcon, Swords, Users } from 'lucide-react';
+import { useSidePanel } from './useSidePanel';
 import { API_BASE_URL } from './Match/utils/matchUtils';
 import type { InsightRow, PartnerRow, PlayerInsightsData } from '../types/player';
 
 type Tab = 'maps' | 'agents' | 'teammates';
 
 const MIN_GAMES_FOR_HIGHLIGHT = 3;
-const COLLAPSED_ROWS = 6;
+const COLLAPSED_ROWS = 5;
 
 function pct(value: number) {
   return `${value.toFixed(value % 1 === 0 ? 0 : 1)}%`;
@@ -157,6 +158,7 @@ export function PlayerInsights({ region, name, tag, actId, mode, refreshKey, onO
   const [data, setData] = useState<PlayerInsightsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const panel = useSidePanel();
 
   useEffect(() => {
     if (!region || !name || !tag) return;
@@ -182,6 +184,8 @@ export function PlayerInsights({ region, name, tag, actId, mode, refreshKey, onO
     return () => controller.abort();
   }, [region, name, tag, actId, mode, refreshKey]);
 
+  const bestMap = useMemo(() => (data ? extremes(data.maps).best : undefined), [data]);
+
   const tabs: { id: Tab; label: string; icon: typeof Users; count?: number }[] = [
     { id: 'maps', label: 'Maps', icon: MapIcon, count: data?.maps.length },
     { id: 'agents', label: 'Agents', icon: Swords, count: data?.agents.length },
@@ -189,9 +193,19 @@ export function PlayerInsights({ region, name, tag, actId, mode, refreshKey, onO
   ];
 
   return (
-    <section className="insights-panel">
-      <div className="section-toolbar">
-        <div><span className="eyebrow">Insights</span><h2>Maps, agents & teammates</h2></div>
+    <section className={`side-panel insights-panel ${panel.expanded ? 'open' : ''}`}>
+      <div className="side-panel-head">
+        <button type="button" className="side-panel-title" onClick={panel.toggle} disabled={!panel.collapsible}
+                aria-expanded={panel.expanded}>
+          <span className="eyebrow">Insights</span>
+          {!panel.expanded && bestMap && (
+            <span className="rank-summary"><span>Best map</span><strong>{bestMap.name}</strong><span>{pct(bestMap.winRate)}</span></span>
+          )}
+          {panel.collapsible && <ChevronDown size={15} className="side-panel-chevron" aria-hidden="true" />}
+        </button>
+      </div>
+      {panel.expanded && (<>
+      <div className="insight-tabs-row">
         <div className="insight-tabs" role="tablist" aria-label="Insight type">
           {tabs.map((item) => (
             <button key={item.id} type="button" role="tab" aria-selected={tab === item.id}
@@ -202,7 +216,7 @@ export function PlayerInsights({ region, name, tag, actId, mode, refreshKey, onO
           ))}
         </div>
       </div>
-      <div className="insight-body">
+      <div className="insight-body side-panel-body">
         {loading && !data ? (
           <div className="insight-skeleton">{[1, 2, 3, 4].map((i) => <div key={i} className="animate-pulse" />)}</div>
         ) : failed && !data ? (
@@ -228,6 +242,7 @@ export function PlayerInsights({ region, name, tag, actId, mode, refreshKey, onO
           </div>
         )}
       </div>
+      </>)}
     </section>
   );
 }

@@ -48,6 +48,13 @@ public interface ValorantApiClient {
             @PathVariable String tag
     );
 
+    /** Every competitive game Henrik has stored for the player, with exact RR (no size = unlimited). */
+    @Get("/valorant/v1/by-puuid/stored-mmr-history/{region}/{puuid}")
+    Map<String, Object> getStoredMMRHistory(
+            @PathVariable String region,
+            @PathVariable String puuid
+    );
+
     @Get("/valorant/v1/account/{name}/{tag}")
     Map<String, Object> getAccount(
             @PathVariable String name,

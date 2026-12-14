@@ -196,6 +196,7 @@ public class MatchDataService {
         } catch (Exception e) {
             LOG.warn("MMR refresh failed for {}#{}: {}", name, tag, e.getMessage());
         }
+        importStoredMMRHistory(puuid, region, name, tag);
         return true;
     }
 
@@ -703,11 +704,78 @@ public class MatchDataService {
             int currentTier = getInt(entry.get("currenttier"));
             int rankingInTier = getInt(entry.get("ranking_in_tier"));
 
-            String rank = Objects.toString(entry.get("currenttier_patched"), "Unknown");
+            // Henrik's v1 field is "currenttierpatched"; keep the old spelling as a fallback.
+            Object rankName = entry.get("currenttierpatched");
+            if (rankName == null) rankName = entry.get("currenttier_patched");
+            String rank = Objects.toString(rankName, "Unknown");
 
             long timestamp = getLong(entry.get("date_raw"));
 
-            dynamoDbService.storeMMREntry(puuid, matchId, rrChange, elo, rankingInTier, currentTier, rank, timestamp);
+            String mapName = entry.get("map") instanceof Map<?, ?> map ? Objects.toString(map.get("name"), null) : null;
+            dynamoDbService.storeMMREntry(new DynamoDbService.MmrEntry(matchId, rrChange, elo, rankingInTier,
+                    currentTier, rank, timestamp, Objects.toString(entry.get("season_id"), null), null, mapName), puuid);
+        }
+    }
+
+    /** Re-import Henrik's full stored RR history at most this often; normal syncs cover new games. */
+    static final long MMR_HISTORY_IMPORT_INTERVAL_SECONDS = 7 * 24 * 3600;
+
+    /**
+     * Imports every competitive game Henrik has stored for the player, so the rank graph
+     * reaches back past the ~20 games the regular MMR history returns.
+     */
+    void importStoredMMRHistory(String puuid, String region, String name, String tag) {
+        long now = Instant.now().getEpochSecond();
+        if (now - dynamoDbService.getMmrHistoryImportedAt(puuid) < MMR_HISTORY_IMPORT_INTERVAL_SECONDS) return;
+        try {
+            Map<String, Object> response = apiRequestQueue.execute(
+                    "stored MMR history for " + name + "#" + tag,
+                    () -> apiClient.getStoredMMRHistory(region, puuid));
+            List<DynamoDbService.MmrEntry> entries = parseStoredMMRHistory(response);
+            int written = dynamoDbService.storeMMREntries(puuid, entries);
+            dynamoDbService.markMmrHistoryImported(puuid, now);
+            LOG.info("Imported stored MMR history for {}#{}: {} entries, {} new", name, tag, entries.size(), written);
+        } catch (Exception e) {
+            LOG.warn("Stored MMR history import failed for {}#{}: {}", name, tag, e.getMessage());
+        }
+    }
+
+    static List<DynamoDbService.MmrEntry> parseStoredMMRHistory(Map<String, Object> response) {
+        if (response == null || !(response.get("data") instanceof List<?> data)) return List.of();
+        List<DynamoDbService.MmrEntry> entries = new ArrayList<>();
+        for (Object raw : data) {
+            if (!(raw instanceof Map<?, ?> entry)) continue;
+            String matchId = Objects.toString(entry.get("match_id"), "");
+            long timestamp = parseIsoSeconds(entry.get("date"));
+            if (matchId.isBlank() || timestamp <= 0) continue;
+            Map<?, ?> tier = entry.get("tier") instanceof Map<?, ?> m ? m : Map.of();
+            Map<?, ?> season = entry.get("season") instanceof Map<?, ?> m ? m : Map.of();
+            Map<?, ?> map = entry.get("map") instanceof Map<?, ?> m ? m : Map.of();
+            entries.add(new DynamoDbService.MmrEntry(
+                    matchId,
+                    entry.get("last_mmr_change") instanceof Number n ? n.intValue() : 0,
+                    entry.get("elo") instanceof Number n ? n.intValue() : 0,
+                    entry.get("ranking_in_tier") instanceof Number n ? n.intValue() : 0,
+                    tier.get("id") instanceof Number n ? n.intValue() : 0,
+                    Objects.toString(tier.get("name"), "Unknown"),
+                    timestamp,
+                    Objects.toString(season.get("id"), null),
+                    Objects.toString(season.get("short"), null),
+                    Objects.toString(map.get("name"), null)));
+        }
+        return entries;
+    }
+
+    private static long parseIsoSeconds(Object value) {
+        if (value == null) return 0L;
+        try {
+            return Instant.parse(value.toString()).getEpochSecond();
+        } catch (Exception e) {
+            try {
+                return java.time.OffsetDateTime.parse(value.toString()).toEpochSecond();
+            } catch (Exception ignored) {
+                return 0L;
+            }
         }
     }
 

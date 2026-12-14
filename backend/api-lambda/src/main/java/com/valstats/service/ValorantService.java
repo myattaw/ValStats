@@ -45,6 +45,12 @@ public class ValorantService {
     private final HenrikApiRequestQueue apiRequestQueue;
     private final RefreshQueuePublisher refreshQueuePublisher;
     private final PlayerInsightsService playerInsightsService;
+    private com.valstats.service.player.RankHistoryService rankHistoryService;
+
+    @jakarta.inject.Inject
+    void setRankHistoryService(com.valstats.service.player.RankHistoryService rankHistoryService) {
+        this.rankHistoryService = rankHistoryService;
+    }
 
     private static final Map<String, String> SEASON_MAP = new LinkedHashMap<>();
     private static final Map<String, String> SEASON_TO_HENRIK = new HashMap<>();
@@ -826,6 +832,13 @@ public class ValorantService {
         return playerInsightsService.getInsights(puuid, seasonId, mode);
     }
 
+
+    public Map<String, Object> getRankHistory(String region, String name, String tag, String seasonId) {
+        String puuid = resolvePuuid(name, tag, region);
+        if (puuid == null) return errorResponse("Player not found");
+        if (rankHistoryService == null) return errorResponse("Rank history is not available");
+        return rankHistoryService.getRankHistory(puuid, seasonId);
+    }
 
     private String resolveSeasonLabel(String seasonId, String matchLabel) {
         if (matchLabel != null && !matchLabel.isBlank()) return matchLabel;

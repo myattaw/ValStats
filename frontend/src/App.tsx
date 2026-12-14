@@ -4,6 +4,7 @@ import { ActSelector } from './components/ActSelector';
 import { GameModeSelector } from './components/GameModeSelector';
 import { MatchHistory } from './components/MatchHistory';
 import { PlayerInsights } from './components/PlayerInsights';
+import { RankHistory } from './components/RankHistory';
 import { PlayerProfile } from './components/PlayerProfile';
 import { PlayerSearch } from './components/PlayerSearch';
 import { SiteHeader } from './components/SiteHeader';
@@ -87,8 +88,17 @@ export default function App() {
               </div>
               <StatsOverview stats={stats} loading={rankLoading || statsWaitingForMatches} />
             </section>
-            {region && activePlayer?.name && activePlayer.tag && <PlayerInsights region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} mode={mode.id} refreshKey={nameHistoryRefreshVersion} onOpenPlayer={openPlayerByPuuid} />}
-            {region && activePlayer?.name && activePlayer.tag && <MatchHistory puuid={profile?.puuid ?? player.puuid} region={region} playerName={activePlayer.name} playerTag={activePlayer.tag} selectedAct={act.id} selectedMode={mode.id} onRefreshingChange={setMatchesRefreshing} onRefreshComplete={handleMatchRefreshComplete} />}
+            {region && activePlayer?.name && activePlayer.tag && (
+              <div className="dashboard-split">
+                <aside className="dashboard-aside" aria-label="Rank and insights">
+                  <RankHistory region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} refreshKey={nameHistoryRefreshVersion} />
+                  <PlayerInsights region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} mode={mode.id} refreshKey={nameHistoryRefreshVersion} onOpenPlayer={openPlayerByPuuid} />
+                </aside>
+                <div className="dashboard-main">
+                  <MatchHistory puuid={profile?.puuid ?? player.puuid} region={region} playerName={activePlayer.name} playerTag={activePlayer.tag} selectedAct={act.id} selectedMode={mode.id} onRefreshingChange={setMatchesRefreshing} onRefreshComplete={handleMatchRefreshComplete} />
+                </div>
+              </div>
+            )}
           </div>
         )}
       </main>

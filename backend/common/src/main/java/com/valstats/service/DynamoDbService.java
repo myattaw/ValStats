@@ -381,19 +381,103 @@ public class DynamoDbService {
             String rank,
             long timestamp
     ){
-        String now = Instant.now().toString();
+        storeMMREntry(new MmrEntry(matchId, rr, mmr, rankingInTier, currentTier, rank, timestamp, null, null, null), puuid);
+    }
 
+    /** One competitive game's rank movement, as Henrik reports it. */
+    public record MmrEntry(String matchId, int rrChange, int elo, int rankingInTier, int tier, String rank,
+                           long timestamp, String seasonId, String seasonShort, String mapName) { }
+
+    private Map<String, AttributeValue> mmrItem(String puuid, MmrEntry entry) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("PK", AttributeValue.fromS("PLAYER#" + puuid));
-        item.put("SK", AttributeValue.fromS("MMR#" + timestamp + "#" + matchId));
-        item.put("matchId", AttributeValue.fromS(matchId));
-        item.put("rr", AttributeValue.fromN(String.valueOf(rr)));
-        item.put("mmr", AttributeValue.fromN(String.valueOf(mmr)));
-        item.put("ranking_in_tier", AttributeValue.fromN(String.valueOf(rankingInTier)));
-        item.put("currenttier", AttributeValue.fromN(String.valueOf(currentTier)));
-        item.put("rank", AttributeValue.fromS(rank));
-        item.put("timestamp", AttributeValue.fromN(String.valueOf(timestamp)));
-        item.put("storedAt", AttributeValue.fromS(now));
+        item.put("SK", AttributeValue.fromS("MMR#" + entry.timestamp() + "#" + entry.matchId()));
+        item.put("matchId", AttributeValue.fromS(entry.matchId()));
+        item.put("rr", AttributeValue.fromN(String.valueOf(entry.rrChange())));
+        item.put("mmr", AttributeValue.fromN(String.valueOf(entry.elo())));
+        item.put("ranking_in_tier", AttributeValue.fromN(String.valueOf(entry.rankingInTier())));
+        item.put("currenttier", AttributeValue.fromN(String.valueOf(entry.tier())));
+        item.put("rank", AttributeValue.fromS(entry.rank() == null || entry.rank().isBlank() ? "Unknown" : entry.rank()));
+        item.put("timestamp", AttributeValue.fromN(String.valueOf(entry.timestamp())));
+        item.put("storedAt", AttributeValue.fromS(Instant.now().toString()));
+        if (entry.seasonId() != null && !entry.seasonId().isBlank()) item.put("seasonId", AttributeValue.fromS(entry.seasonId()));
+        if (entry.seasonShort() != null && !entry.seasonShort().isBlank()) item.put("seasonShort", AttributeValue.fromS(entry.seasonShort()));
+        if (entry.mapName() != null && !entry.mapName().isBlank()) item.put("map", AttributeValue.fromS(entry.mapName()));
+        return item;
+    }
+
+    /**
+     * Writes many MMR rows at once, skipping matches the player already has a row for.
+     * Returns the number of rows written.
+     */
+    public int storeMMREntries(String puuid, Collection<MmrEntry> entries) {
+        Set<String> known = new HashSet<>();
+        for (var row : getMMRHistory(puuid)) {
+            if (row.containsKey("matchId")) known.add(row.get("matchId").s());
+        }
+        List<WriteRequest> writes = new ArrayList<>();
+        for (MmrEntry entry : entries) {
+            if (entry.matchId() == null || entry.matchId().isBlank() || !known.add(entry.matchId())) continue;
+            writes.add(WriteRequest.builder().putRequest(PutRequest.builder().item(mmrItem(puuid, entry)).build()).build());
+        }
+        int written = 0;
+        for (int start = 0; start < writes.size(); start += 25) {
+            List<WriteRequest> chunk = writes.subList(start, Math.min(writes.size(), start + 25));
+            Map<String, List<WriteRequest>> pending = Map.of(tableName, chunk);
+            for (int attempt = 0; attempt < 5 && !pending.isEmpty(); attempt++) {
+                if (attempt > 0) {
+                    try { Thread.sleep(50L << attempt); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                }
+                try {
+                    pending = dbClient.batchWriteItem(BatchWriteItemRequest.builder().requestItems(pending).build())
+                            .unprocessedItems();
+                } catch (DynamoDbException e) {
+                    LOG.error("Failed to store MMR history batch for {}", puuid, e);
+                    break;
+                }
+            }
+            int left = pending == null ? 0 : pending.values().stream().mapToInt(List::size).sum();
+            written += chunk.size() - left;
+        }
+        return written;
+    }
+
+    /** Epoch seconds of the last full stored-MMR-history import, or 0 if never. */
+    public long getMmrHistoryImportedAt(String puuid) {
+        try {
+            var item = dbClient.getItem(GetItemRequest.builder()
+                    .tableName(tableName)
+                    .key(Map.of("PK", AttributeValue.fromS("PLAYER#" + puuid), "SK", AttributeValue.fromS("PROFILE")))
+                    .projectionExpression("mmrHistoryImportedAt")
+                    .build()).item();
+            var value = item == null ? null : item.get("mmrHistoryImportedAt");
+            return value == null || value.n() == null ? 0L : Long.parseLong(value.n());
+        } catch (DynamoDbException | NumberFormatException e) {
+            LOG.warn("Could not read MMR import marker for {}: {}", puuid, e.getMessage());
+            return 0L;
+        }
+    }
+
+    /** Records a finished import on the player's existing PROFILE row (never creates one). */
+    public void markMmrHistoryImported(String puuid, long epochSeconds) {
+        try {
+            dbClient.updateItem(UpdateItemRequest.builder()
+                    .tableName(tableName)
+                    .key(Map.of("PK", AttributeValue.fromS("PLAYER#" + puuid), "SK", AttributeValue.fromS("PROFILE")))
+                    .updateExpression("SET mmrHistoryImportedAt = :t")
+                    .conditionExpression("attribute_exists(PK)")
+                    .expressionAttributeValues(Map.of(":t", AttributeValue.fromN(String.valueOf(epochSeconds))))
+                    .build());
+        } catch (ConditionalCheckFailedException e) {
+            LOG.debug("No PROFILE row to mark MMR import for {}", puuid);
+        } catch (DynamoDbException e) {
+            LOG.warn("Could not mark MMR import for {}: {}", puuid, e.getMessage());
+        }
+    }
+
+    public void storeMMREntry(MmrEntry entry, String puuid) {
+        Map<String, AttributeValue> item = mmrItem(puuid, entry);
+        String matchId = entry.matchId();
 
         try {
             dbClient.putItem(PutItemRequest.builder()

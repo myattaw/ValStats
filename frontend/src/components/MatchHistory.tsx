@@ -843,7 +843,7 @@ export function MatchHistory({
 
                                         {match.details && (
                                             <CollapsibleContent className="match-details-collapsible">
-                                                <MatchDetailsPanel details={match.details} roundsPlayed={match.rounds_played} viewerPuuid={puuid} mapId={match.mapId}/>
+                                                <MatchDetailsPanel details={match.details} roundsPlayed={match.rounds_played} viewerPuuid={puuid} mapId={match.mapId} mode={match.mode}/>
                                             </CollapsibleContent>
                                         )}
                                     </div>

@@ -61,6 +61,23 @@ class FullMatchCacheTest {
         assertEquals(2, new FullMatchCache(db).getPlacements(List.of("m1"), "p2").get("m1").position());
     }
 
+    @Test void deathmatchNeverAwardsTeamMvp() {
+        var data = RecentMatchMapperTest.fullMatch();
+        var metadata = new HashMap<String, Object>(castMap(data.get("metadata")));
+        metadata.put("mode", "Deathmatch");
+        metadata.put("mode_id", "deathmatch");
+        data.put("metadata", metadata);
+        var placements = FullMatchCache.placements(data);
+        assertTrue(placements.get("p1").matchMvp());
+        assertFalse(placements.get("p2").teamMvp());
+        assertEquals(2, placements.get("p2").position());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Object value) {
+        return (Map<String, Object>) value;
+    }
+
     @Test void neverCachesErrorsUnavailableMatchesOrWrongIds() {
         var db = mock(DynamoDbClient.class);
         var cache = new FullMatchCache(db);

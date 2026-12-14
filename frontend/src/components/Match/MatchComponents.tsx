@@ -3,6 +3,7 @@ import {ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Cro
 import {Skeleton} from "../ui/skeleton";
 import {EventLocation, MatchDetails, MatchRound, PlayerStats, RoundKill} from './types/matchTypes';
 import {playerUuidPath} from '../../lib/player';
+import {isFreeForAll} from './utils/matchUtils';
 
 const TIER_SET = "03621f52-342b-cf4e-4f86-9350a49c6d04";
 const PARTY_COLORS = ['#d3a35f', '#70a0bd', '#aa7f9e', '#72a087', '#bf7770'];
@@ -391,7 +392,8 @@ const LegacyMatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId}: { 
     );
 };
 
-export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId}: { details: MatchDetails; roundsPlayed: number; viewerPuuid?: string | null; mapId?: string }) => {
+export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mode}: { details: MatchDetails; roundsPlayed: number; viewerPuuid?: string | null; mapId?: string; mode?: string }) => {
+    const freeForAll = isFreeForAll(details.players, mode);
     const [activeTab, setActiveTab] = useState<'scoreboard' | 'timeline' | 'performance'>('scoreboard');
     const premadeColors = getPremadeColors(details.players);
     const [tabIndicator, setTabIndicator] = useState({left: 0, width: 0});
@@ -569,8 +571,10 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId}: {
         </div>
 
         {activeTab === 'scoreboard' && <div className="tab-scoreboard">
+            {freeForAll ? renderScoreboardTeam('Players', [...details.players].sort((a, b) => b.score - a.score), 'ally') : <>
             {renderScoreboardTeam('Your team', ownTeam, 'ally')}
             {renderScoreboardTeam('Enemy team', enemyTeam, 'enemy')}
+            </>}
         </div>}
 
         {activeTab === 'timeline' && <div className="tab-round-timeline">

@@ -196,11 +196,24 @@ public class FullMatchCache {
         for (JsonNode player : players) {
             if (player.path("puuid").asText("").isBlank() || !player.path("stats").path("score").isNumber()) return Map.of();
         }
+        // Team MVP only means something with two real teams; free-for-all modes
+        // like Deathmatch give every player their own "team".
+        Map<String, Integer> teamSizes = new HashMap<>();
+        for (JsonNode player : players) {
+            String team = player.path("team").asText("").toLowerCase(java.util.Locale.ROOT);
+            if (!team.isBlank()) teamSizes.merge(team, 1, Integer::sum);
+        }
+        JsonNode metadata = JSON.valueToTree(data.get("metadata"));
+        String mode = (metadata.path("mode_id").asText("") + metadata.path("mode").asText("")
+                + metadata.path("queue").path("id").asText("") + metadata.path("queue").path("name").asText(""))
+                .replaceAll("[^A-Za-z0-9]", "").toLowerCase(java.util.Locale.ROOT);
+        boolean deathmatch = mode.contains("deathmatch") && !mode.contains("teamdeathmatch");
+        boolean teamBased = !deathmatch && teamSizes.size() <= 2;
         for (JsonNode player : players) {
             int score = player.path("stats").path("score").asInt();
             String team = player.path("team").asText("");
             int position = 1;
-            boolean teamMvp = !team.isBlank();
+            boolean teamMvp = teamBased && !team.isBlank();
             for (JsonNode other : players) {
                 if (other.path("stats").path("score").asInt() > score) {
                     position++;

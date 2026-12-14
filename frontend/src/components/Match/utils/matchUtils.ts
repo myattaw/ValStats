@@ -220,7 +220,24 @@ function getOrdinal(value: number) {
     }
 }
 
-function getLobbyPlacement(players: Match["players"], viewerPuuid?: string | null) {
+/**
+ * Free-for-all modes (Deathmatch) have no real teams: the API may still split
+ * players into team labels, so check the mode first, then the team layout.
+ */
+export function isFreeForAll(players?: { team?: string }[] | null, mode?: string | null) {
+    const normalizedMode = (mode ?? "").replace(/[^a-z0-9]/gi, "").toLowerCase();
+    if (normalizedMode === "deathmatch") return true;
+    if (normalizedMode) return false;
+    if (!players?.length) return false;
+    const teamSizes = new Map<string, number>();
+    for (const player of players) {
+        const team = player.team?.trim().toLowerCase();
+        if (team) teamSizes.set(team, (teamSizes.get(team) ?? 0) + 1);
+    }
+    return teamSizes.size > 2 || [...teamSizes.values()].some((size) => size < 2);
+}
+
+function getLobbyPlacement(players: Match["players"], viewerPuuid?: string | null, freeForAll = false) {
     if (!players?.length || !viewerPuuid) return null;
 
     const sortedPlayers = [...players].sort((a, b) => b.score - a.score);
@@ -228,6 +245,7 @@ function getLobbyPlacement(players: Match["players"], viewerPuuid?: string | nul
     if (placementIndex < 0) return null;
     const position = 1 + sortedPlayers.filter((player) => player.score > sortedPlayers[placementIndex].score).length;
     if (position === 1) return "MVP";
+    if (freeForAll) return getOrdinal(position);
 
     const viewer = sortedPlayers[placementIndex];
     const isTeamMvp = sortedPlayers
@@ -239,6 +257,8 @@ function getLobbyPlacement(players: Match["players"], viewerPuuid?: string | nul
 
 export function getMatchPlacement(match: Match, viewerPuuid?: string | null): string | null {
     const saved = match.placement;
-    return saved ? saved.matchMvp ? 'MVP' : saved.teamMvp ? 'TEAM MVP' : getOrdinal(saved.position)
-        : getLobbyPlacement(match.players, viewerPuuid);
+    // Placements saved before the free-for-all fix may carry teamMvp for Deathmatch.
+    const freeForAll = isFreeForAll(match.details?.players ?? match.players, match.mode);
+    return saved ? saved.matchMvp ? 'MVP' : saved.teamMvp && !freeForAll ? 'TEAM MVP' : getOrdinal(saved.position)
+        : getLobbyPlacement(match.players, viewerPuuid, freeForAll);
 }

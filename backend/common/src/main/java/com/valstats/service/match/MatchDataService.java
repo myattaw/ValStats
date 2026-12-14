@@ -188,15 +188,7 @@ public class MatchDataService {
         // Match history and MMR history are separate Henrik datasets. Refresh MMR
         // after every successful match sync so newly discovered matches receive
         // their RR changes even when older MMR records already exist in DynamoDB.
-        try {
-            Map<String, Object> mmrHistory = apiRequestQueue.execute(
-                    "MMR history for " + name + "#" + tag,
-                    () -> apiClient.getMMRHistory(region, name, tag));
-            cacheMMRHistory(puuid, mmrHistory);
-        } catch (Exception e) {
-            LOG.warn("MMR refresh failed for {}#{}: {}", name, tag, e.getMessage());
-        }
-        importStoredMMRHistory(puuid, region, name, tag);
+        refreshMmrHistory(puuid, region, name, tag);
         return true;
     }
 
@@ -413,6 +405,7 @@ public class MatchDataService {
         } catch (Exception e) {
             LOG.warn("MMR refresh failed for {}#{}: {}", name, tag, e.getMessage());
         }
+        importStoredMMRHistory(puuid, region, name, tag);
     }
 
     public record BackfillResult(boolean complete, int nextPage, boolean targetSeen) {}

@@ -9,6 +9,7 @@ import com.valstats.service.queue.RefreshQueuePublisher;
 import com.valstats.service.match.MatchDataService;
 import com.valstats.service.SeasonNames;
 import com.valstats.service.player.PlayerCacheService;
+import com.valstats.service.player.PlayerInsightsService;
 import com.valstats.service.player.PlayerStatsService;
 import jakarta.inject.Singleton;
 import io.micronaut.http.HttpStatus;
@@ -43,6 +44,7 @@ public class ValorantService {
     private final DynamoDbService dynamoDbService;
     private final HenrikApiRequestQueue apiRequestQueue;
     private final RefreshQueuePublisher refreshQueuePublisher;
+    private final PlayerInsightsService playerInsightsService;
 
     private static final Map<String, String> SEASON_MAP = new LinkedHashMap<>();
     private static final Map<String, String> SEASON_TO_HENRIK = new HashMap<>();
@@ -110,6 +112,22 @@ public class ValorantService {
             HenrikApiRequestQueue apiRequestQueue,
             RefreshQueuePublisher refreshQueuePublisher
     ) {
+        this(matchDataService, playerStatsService, playerCacheService, apiClient,
+                dynamoDbService, apiRequestQueue, refreshQueuePublisher, null);
+    }
+
+    @jakarta.inject.Inject
+    public ValorantService(
+            MatchDataService matchDataService,
+            PlayerStatsService playerStatsService,
+            PlayerCacheService playerCacheService,
+            ValorantApiClient apiClient,
+            DynamoDbService dynamoDbService,
+            HenrikApiRequestQueue apiRequestQueue,
+            RefreshQueuePublisher refreshQueuePublisher,
+            PlayerInsightsService playerInsightsService
+    ) {
+        this.playerInsightsService = playerInsightsService;
         this.matchDataService = matchDataService;
         this.playerStatsService = playerStatsService;
         this.playerCacheService = playerCacheService;
@@ -800,96 +818,14 @@ public class ValorantService {
                 .toList();
     }
 
-    public Map<String, Object> getPlayerInsights(String region, String name, String tag) {
+    /** Map, agent and teammate breakdowns that follow the page's act and mode filters. */
+    public Map<String, Object> getPlayerInsights(String region, String name, String tag, String seasonId, String mode) {
         String puuid = resolvePuuid(name, tag, region);
         if (puuid == null) return errorResponse("Player not found");
-        String pk = "PLAYER#" + puuid;
-        List<Map<String, AttributeValue>> bulk = dynamoDbService.queryByPkPrefix(pk, "BULK#V1#");
-        List<Map<String, Object>> maps = bulk.isEmpty()
-                ? insightRows(dynamoDbService.queryByPkPrefix(pk, "MAP#")) : bulkInsightRows(bulk, "MAP");
-        List<Map<String, Object>> agents = bulk.isEmpty()
-                ? insightRows(dynamoDbService.queryByPkPrefix(pk, "AGENT#")) : bulkInsightRows(bulk, "AGENT");
-        List<Map<String, Object>> playedWith = bulk.isEmpty()
-                ? insightRows(dynamoDbService.queryByPkPrefix(pk, "SOCIAL#WITH#")) : bulkInsightRows(bulk, "WITH");
-        List<Map<String, Object>> playedAgainst = bulk.isEmpty()
-                ? insightRows(dynamoDbService.queryByPkPrefix(pk, "SOCIAL#AGAINST#")) : bulkInsightRows(bulk, "AGAINST");
-        List<Map<String, Object>> topDuos = playedWith.stream()
-                .filter(row -> ((Number) row.get("games")).longValue() >= 2)
-                .sorted(Comparator
-                        .<Map<String, Object>>comparingDouble(row -> -((Number) row.get("winRate")).doubleValue())
-                        .thenComparingLong(row -> -((Number) row.get("games")).longValue()))
-                .limit(10)
-                .toList();
-        return Map.of("status", 200, "data", Map.of(
-                "maps", maps, "agents", agents,
-                "frequentlyPlayedWith", playedWith,
-                "frequentlyPlayedAgainst", playedAgainst,
-                "topDuos", topDuos));
+        if (playerInsightsService == null) return errorResponse("Insights are not available");
+        return playerInsightsService.getInsights(puuid, seasonId, mode);
     }
 
-    private List<Map<String, Object>> insightRows(List<Map<String, AttributeValue>> items) {
-        return items.stream().map(item -> {
-                    long games = attributeLong(item, "games");
-                    long wins = attributeLong(item, "wins");
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    for (String key : List.of("mapName", "agentName", "playerPuuid", "name", "tag")) {
-                        AttributeValue value = item.get(key);
-                        if (value != null && value.s() != null) row.put(key, value.s());
-                    }
-                    row.put("games", games);
-                    row.put("wins", wins);
-                    row.put("losses", attributeLong(item, "losses"));
-                    row.put("draws", attributeLong(item, "draws"));
-                    row.put("kills", attributeLong(item, "kills"));
-                    row.put("deaths", attributeLong(item, "deaths"));
-                    row.put("assists", attributeLong(item, "assists"));
-                    row.put("winRate", games == 0 ? 0.0 : Math.round(wins * 10_000.0 / games) / 100.0);
-                    return row;
-                })
-                .sorted(Comparator.comparingLong(row -> -((Number) row.get("games")).longValue()))
-                .toList();
-    }
-
-    private List<Map<String, Object>> bulkInsightRows(List<Map<String, AttributeValue>> items, String kind) {
-        Map<String, Map<String, Object>> merged = new LinkedHashMap<>();
-        for (Map<String, AttributeValue> item : items) {
-            if (!kind.equals(attributeString(item, "kind"))) continue;
-            String playerPuuid = attributeString(item, "playerPuuid");
-            String label = attributeString(item, "label");
-            String key = playerPuuid.isBlank() ? label.toLowerCase(Locale.ROOT) : playerPuuid;
-            Map<String, Object> row = merged.computeIfAbsent(key, ignored -> {
-                Map<String, Object> created = new LinkedHashMap<>();
-                if ("MAP".equals(kind)) created.put("mapName", label);
-                else if ("AGENT".equals(kind)) created.put("agentName", label);
-                else {
-                    created.put("playerPuuid", playerPuuid);
-                    created.put("name", label);
-                    created.put("tag", attributeString(item, "tag"));
-                }
-                for (String field : List.of("games", "wins", "losses", "draws", "kills", "deaths", "assists"))
-                    created.put(field, 0L);
-                return created;
-            });
-            for (String field : List.of("games", "wins", "losses", "draws", "kills", "deaths", "assists"))
-                row.put(field, ((Number) row.get(field)).longValue() + attributeLong(item, field));
-        }
-        return merged.values().stream().peek(row -> {
-                    long games = ((Number) row.get("games")).longValue();
-                    long wins = ((Number) row.get("wins")).longValue();
-                    row.put("winRate", games == 0 ? 0.0 : Math.round(wins * 10_000.0 / games) / 100.0);
-                }).sorted(Comparator.comparingLong(row -> -((Number) row.get("games")).longValue())).toList();
-    }
-
-    private String attributeString(Map<String, AttributeValue> item, String key) {
-        AttributeValue value = item.get(key);
-        return value == null || value.s() == null ? "" : value.s();
-    }
-
-    private long attributeLong(Map<String, AttributeValue> item, String key) {
-        AttributeValue value = item.get(key);
-        if (value == null || value.n() == null) return 0L;
-        try { return Long.parseLong(value.n()); } catch (NumberFormatException ignored) { return 0L; }
-    }
 
     private String resolveSeasonLabel(String seasonId, String matchLabel) {
         if (matchLabel != null && !matchLabel.isBlank()) return matchLabel;

@@ -1,0 +1,84 @@
+/* Maps, agents & teammates panel. Uses the shared tokens from globals.css. */
+.insights-panel { overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.insights-panel .section-toolbar { gap: 12px; }
+
+.insight-tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0, 0, 0, .18); }
+.insight-tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: background .15s, color .15s; }
+.insight-tab:hover { color: #fff; background: rgba(255, 255, 255, .04); }
+.insight-tab.active { color: #fff; background: var(--accent-soft); box-shadow: inset 0 0 0 1px rgba(102, 214, 171, .25); }
+.insight-tab.active svg { color: var(--accent); }
+.insight-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.insight-tab-count { min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(255, 255, 255, .06); color: var(--muted); font-size: 10px; line-height: 16px; text-align: center; }
+
+.insight-body { padding: 6px 14px 14px; }
+.insight-content { transition: opacity .2s; }
+.insight-content.is-refreshing { opacity: .55; }
+.insight-empty { margin: 18px 4px; color: var(--muted); font-size: 13px; }
+.insight-skeleton { display: grid; gap: 8px; padding-top: 8px; }
+.insight-skeleton > div { height: 44px; border-radius: 7px; background: rgba(255, 255, 255, .035); }
+
+/* Breakdown table */
+.insight-table { display: grid; }
+.insight-row { display: grid; grid-template-columns: minmax(180px, 2.2fr) minmax(130px, 1.6fr) repeat(5, minmax(48px, .6fr)); align-items: center; gap: 12px; min-height: 54px; padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, .045); font-size: 13px; font-variant-numeric: tabular-nums; }
+.insight-row:last-child { border-bottom: 0; }
+.insight-row:not(.insight-head):hover { background: rgba(255, 255, 255, .018); }
+.insight-head { min-height: 34px; color: var(--faint, var(--muted)); font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.insight-row .num { text-align: right; }
+
+.insight-name { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.insight-label { display: grid; min-width: 0; }
+.insight-label strong { overflow: hidden; color: #fff; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.insight-label strong em { margin-left: 3px; color: var(--muted); font-style: normal; font-weight: 500; }
+.insight-label small { color: var(--muted); font-size: 11px; }
+.insight-map-art { flex: 0 0 74px; height: 34px; border-radius: 5px; background-color: rgba(255, 255, 255, .04); background-position: center; background-size: cover; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.insight-agent-art { flex: 0 0 34px; width: 34px; height: 34px; border-radius: 6px; background: rgba(255, 255, 255, .05); object-fit: cover; }
+.insight-badge { flex: none; padding: 2px 6px; border-radius: 4px; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.insight-badge.good { color: var(--victory, #45d483); background: var(--victory-soft, rgba(69, 212, 131, .1)); }
+.insight-badge.bad { color: var(--defeat, #f06468); background: var(--defeat-soft, rgba(240, 100, 104, .1)); }
+
+.insight-winrate { display: flex; align-items: center; gap: 9px; }
+.insight-winrate-value { flex: 0 0 44px; font-weight: 600; }
+.insight-bar { position: relative; flex: 1; height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, .06); }
+.insight-bar::after { content: ""; position: absolute; left: 50%; top: -1px; bottom: -1px; width: 1px; background: rgba(255, 255, 255, .22); }
+.insight-bar-fill { display: block; height: 100%; border-radius: inherit; transition: width .35s cubic-bezier(.22, 1, .36, 1); }
+
+.good { color: var(--victory, #45d483); }
+.bad { color: var(--defeat, #f06468); }
+.even { color: #e6edf3; }
+.insight-bar-fill.good { background: var(--victory, #45d483); color: inherit; }
+.insight-bar-fill.bad { background: var(--defeat, #f06468); color: inherit; }
+.insight-bar-fill.even { background: #b9c4cf; color: inherit; }
+
+/* Teammates */
+.insight-partners-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; padding-top: 6px; }
+.insight-partners h4 { margin: 8px 4px; color: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; }
+.insight-partners ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.insight-partner { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; background: rgba(0, 0, 0, .14); color: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.insight-partner:hover { border-color: rgba(102, 214, 171, .35); background: rgba(102, 214, 171, .04); }
+.insight-partner:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.insight-partner-rate { display: grid; justify-items: end; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.insight-partner-rate small { font-size: 10px; font-weight: 600; }
+.insight-footnote { margin: 14px 4px 0; color: var(--muted); font-size: 11px; }
+
+@media (max-width: 900px) {
+  .insight-partners-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 767px) {
+  /* globals.css turns every toolbar into a two-column grid here; stack this one. */
+  .insights-panel .section-toolbar { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .insights-panel .section-toolbar > .insight-tabs { display: flex; width: 100%; justify-self: stretch; margin-left: 0; }
+  .insight-tab { flex: 1; justify-content: center; padding: 6px 4px; font-size: 11px; }
+  .insight-body { padding: 4px 8px 10px; }
+  .insight-row { grid-template-columns: minmax(0, 1.8fr) minmax(92px, 1.2fr) 40px 44px; gap: 8px; }
+  .insight-row .hide-sm { display: none; }
+  .insight-map-art { flex-basis: 46px; height: 28px; }
+  .insight-agent-art { flex-basis: 28px; width: 28px; height: 28px; }
+  .insight-badge { display: none; }
+  .insight-winrate-value { flex-basis: 38px; font-size: 12px; }
+}
+
+.insight-more { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 6px; padding: 9px; border: 1px dashed var(--line); border-radius: 7px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; transition: color .15s, border-color .15s; }
+.insight-more:hover { color: #fff; border-color: rgba(255, 255, 255, .18); }
+.insight-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.insight-more svg { transition: transform .2s; }
+.insight-more svg.flipped { transform: rotate(180deg); }

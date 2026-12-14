@@ -195,8 +195,10 @@ public class ValorantController {
 
     @Get("/insights/{region}/{name}/{tag}")
     public Map<String, Object> getPlayerInsights(
-            @PathVariable String region, @PathVariable String name, @PathVariable String tag) {
-        return valorantService.getPlayerInsights(region, decode(name), decode(tag));
+            @PathVariable String region, @PathVariable String name, @PathVariable String tag,
+            @QueryValue(defaultValue = "all") String seasonId,
+            @QueryValue(defaultValue = "competitive") String mode) {
+        return valorantService.getPlayerInsights(region, decode(name), decode(tag), seasonId, mode);
     }
 
     private String decode(String pathSegment) {

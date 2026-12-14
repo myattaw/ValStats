@@ -71,6 +71,38 @@ public class DynamoDbService {
         putItem(item);
     }
 
+    /** Current name and tag for each PUUID that has a stored profile (batch read). */
+    public Map<String, Map<String, String>> getProfileNames(Collection<String> puuids) {
+        Map<String, Map<String, String>> result = new HashMap<>();
+        List<Map<String, AttributeValue>> keys = puuids.stream().distinct().map(puuid -> Map.of(
+                "PK", AttributeValue.fromS("PLAYER#" + puuid), "SK", AttributeValue.fromS("PROFILE"))).toList();
+        for (int start = 0; start < keys.size(); start += 100) {
+            Map<String, KeysAndAttributes> pending = Map.of(tableName, KeysAndAttributes.builder()
+                    .keys(keys.subList(start, Math.min(start + 100, keys.size())))
+                    .projectionExpression("puuid, #n, #t")
+                    .expressionAttributeNames(Map.of("#n", "name", "#t", "tag")).build());
+            for (int attempt = 0; !pending.isEmpty() && attempt < 3; attempt++) {
+                try {
+                    BatchGetItemResponse response = dbClient.batchGetItem(
+                            BatchGetItemRequest.builder().requestItems(pending).build());
+                    for (var item : response.responses().getOrDefault(tableName, List.of())) {
+                        String puuid = item.containsKey("puuid") ? item.get("puuid").s() : null;
+                        String name = item.containsKey("name") ? item.get("name").s() : null;
+                        String tag = item.containsKey("tag") ? item.get("tag").s() : null;
+                        if (puuid != null && name != null && !name.isBlank() && tag != null && !tag.isBlank()) {
+                            result.put(puuid, Map.of("name", name, "tag", tag));
+                        }
+                    }
+                    pending = response.unprocessedKeys();
+                } catch (DynamoDbException e) {
+                    LOG.warn("Could not read profile names: {}", e.getMessage());
+                    return result;
+                }
+            }
+        }
+        return result;
+    }
+
     public Optional<Map<String, String>> getSeason(String seasonId) {
         if (seasonId == null || seasonId.isBlank()) return Optional.empty();
         GetItemResponse response = dbClient.getItem(GetItemRequest.builder()

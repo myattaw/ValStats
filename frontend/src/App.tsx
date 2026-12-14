@@ -3,13 +3,14 @@ import { AlertCircle } from 'lucide-react';
 import { ActSelector } from './components/ActSelector';
 import { GameModeSelector } from './components/GameModeSelector';
 import { MatchHistory } from './components/MatchHistory';
+import { PlayerInsights } from './components/PlayerInsights';
 import { PlayerProfile } from './components/PlayerProfile';
 import { PlayerSearch } from './components/PlayerSearch';
 import { SiteHeader } from './components/SiteHeader';
 import { StatsOverview } from './components/StatsOverview';
 import { useRecentSearches } from './hooks/useRecentSearches';
 import { usePlayerData } from './hooks/usePlayerData';
-import { parsePlayerFromUrl, parsePlayerQuery, playerPath } from './lib/player';
+import { parsePlayerFromUrl, parsePlayerQuery, playerPath, playerUuidPath } from './lib/player';
 import type { PlayerIdentifier } from './types/player';
 
 export default function App() {
@@ -42,6 +43,14 @@ export default function App() {
       window.history.replaceState(null, '', canonicalPath);
     }
   }, [player?.puuid, resolvedPlayer]);
+
+  const openPlayerByPuuid = useCallback((puuid: string) => {
+    setAct({ id: 'all', label: 'All Acts' });
+    setMode({ id: 'competitive', label: 'Competitive' });
+    setPlayer({ name: '', tag: '', puuid });
+    window.history.pushState(null, '', playerUuidPath(puuid));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   const search = (query: string) => {
     const next = parsePlayerQuery(query);
@@ -78,6 +87,7 @@ export default function App() {
               </div>
               <StatsOverview stats={stats} loading={rankLoading || statsWaitingForMatches} />
             </section>
+            {region && activePlayer?.name && activePlayer.tag && <PlayerInsights region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} mode={mode.id} refreshKey={nameHistoryRefreshVersion} onOpenPlayer={openPlayerByPuuid} />}
             {region && activePlayer?.name && activePlayer.tag && <MatchHistory puuid={profile?.puuid ?? player.puuid} region={region} playerName={activePlayer.name} playerTag={activePlayer.tag} selectedAct={act.id} selectedMode={mode.id} onRefreshingChange={setMatchesRefreshing} onRefreshComplete={handleMatchRefreshComplete} />}
           </div>
         )}

@@ -46,3 +46,41 @@ export interface MmrData {
   highest_rank?: { tier?: number; patched_tier?: string; season?: string; normalized?: boolean };
   by_season?: Record<string, SeasonRank>;
 }
+
+export interface InsightRow {
+  id: string;
+  name: string;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  kd: number;
+  acs: number;
+  adr: number;
+  headshotPercent: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+export interface PartnerRow {
+  puuid: string;
+  name: string;
+  tag: string;
+  games: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  winRate: number;
+  lastPlayed: number;
+}
+
+export interface PlayerInsightsData {
+  matches: number;
+  maps: InsightRow[];
+  agents: InsightRow[];
+  teammates: PartnerRow[];
+  opponents: PartnerRow[];
+  social: { matchesAnalyzed: number; matchesConsidered: number; winRate: number };
+}

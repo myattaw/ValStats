@@ -28,14 +28,42 @@ function wait(ms: number, signal?: AbortSignal | null) {
     });
 }
 
+/**
+ * Each API request occupies one Lambda while it runs and the AWS account only
+ * allows a few at once, so one page load must not fire everything in
+ * parallel. Requests are fast; queueing beyond this many costs little.
+ */
+const MAX_IN_FLIGHT = 6;
+let inFlight = 0;
+const waiting: Array<() => void> = [];
+
+async function withSlot<T>(run: () => Promise<T>): Promise<T> {
+    if (inFlight >= MAX_IN_FLIGHT) await new Promise<void>((resolve) => waiting.push(resolve));
+    inFlight++;
+    try {
+        return await run();
+    } finally {
+        inFlight--;
+        waiting.shift()?.();
+    }
+}
+
+function isApiRequest(input: RequestInfo | URL) {
+    const url = input instanceof Request ? input.url : String(input);
+    return new URL(url, window.location.href).href.startsWith(new URL(API_BASE_URL, window.location.href).href);
+}
+
 export function installApiRetry() {
     const nativeFetch = window.fetch.bind(window);
+    const limitedFetch = (input: RequestInfo | URL, init?: RequestInit) =>
+        withSlot(() => nativeFetch(input, init));
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-        if (!isApiGet(input, init)) return nativeFetch(input, init);
+        if (!isApiRequest(input)) return nativeFetch(input, init);
+        if (!isApiGet(input, init)) return limitedFetch(input, init);
         const signal = init?.signal ?? (input instanceof Request ? input.signal : null);
         for (let attempt = 0; ; attempt++) {
             try {
-                const response = await nativeFetch(input, init);
+                const response = await limitedFetch(input, init);
                 if (!RETRYABLE_STATUS.has(response.status) || attempt >= RETRY_DELAYS_MS.length) return response;
             } catch (error) {
                 // Aborts are deliberate; network errors on the last attempt propagate.

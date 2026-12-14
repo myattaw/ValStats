@@ -121,6 +121,8 @@ export function MatchHistory({
     const [loadingMatchId, setLoadingMatchId] = useState<string | null>(null);
     const [loadingMore, setLoadingMore] = useState(false);
     const [isInitialLoading, setIsInitialLoading] = useState(true);
+    const [loadFailed, setLoadFailed] = useState(false);
+    const loadRetryTimer = useRef<number | undefined>(undefined);
     const [isBackgroundRefreshing, setIsBackgroundRefreshing] = useState(false);
     const [isHistoryBackfilling, setIsHistoryBackfilling] = useState(false);
     const [matches, setMatches] = useState<Match[]>([]);
@@ -196,18 +198,29 @@ export function MatchHistory({
     const fetchInitialMatches = useCallback(async (showLoading = true) => {
         const generation = loadGeneration.current;
         if (showLoading) setIsInitialLoading(true);
+        // A failed load must never leave a silently empty list: keep what is
+        // shown, surface the failure when nothing is, and try again shortly.
+        const handleFailure = () => {
+            if (generation !== loadGeneration.current) return;
+            if (visibleMatchIds.current.size === 0) setLoadFailed(true);
+            window.clearTimeout(loadRetryTimer.current);
+            loadRetryTimer.current = window.setTimeout(() => {
+                if (generation === loadGeneration.current) void fetchInitialMatches(false);
+            }, 5000);
+        };
 
         try {
             const res = await fetch(buildMatchesUrl());
 
             if (!res.ok) {
                 console.error("Failed to fetch matches:", res.status);
-
+                handleFailure();
                 return;
             }
 
             const json = await res.json();
             if (generation !== loadGeneration.current) return;
+            setLoadFailed(false);
             const data: Match[] = Array.isArray(json?.data) ? json.data.map(normalizeMatch) : [];
 
             data.sort((a: Match, b: Match) => b.date_raw - a.date_raw);
@@ -251,6 +264,7 @@ export function MatchHistory({
         } catch (e) {
             if (generation !== loadGeneration.current) return;
             console.error("Error fetching matches:", e);
+            handleFailure();
 
         } finally {
             if (showLoading && generation === loadGeneration.current) setIsInitialLoading(false);
@@ -366,6 +380,8 @@ export function MatchHistory({
         recentLoaded.current = false;
         historyProgress.current = "";
         setIsInitialLoading(true);
+        setLoadFailed(false);
+        window.clearTimeout(loadRetryTimer.current);
         setMatches([]);
         setNewMatchIds(new Set());
         visibleMatchIds.current = new Set();
@@ -381,6 +397,7 @@ export function MatchHistory({
         else void fetchInitialMatches().then(() => { recentLoaded.current = true; return refreshMatches(); });
         return () => {
             loadGeneration.current++;
+            window.clearTimeout(loadRetryTimer.current);
             setIsBackgroundRefreshing(false);
             setIsHistoryBackfilling(false);
         };
@@ -544,6 +561,17 @@ export function MatchHistory({
                     </>
                 ) : (
                     <>
+                        {loadFailed && matches.length === 0 && (
+                            <div className="match-history-update-notice" role="alert">
+                                <span className="match-history-update-copy">
+                                    <strong>Couldn't load matches</strong>
+                                    <small>The server is busy right now. Retrying automatically…</small>
+                                </span>
+                                <button type="button" className="load-more-button" onClick={() => void fetchInitialMatches()}>
+                                    <span><strong>Retry now</strong></span>
+                                </button>
+                            </div>
+                        )}
                         {matches.map((match, index) => {
                             const matchDay = getMatchDay(match);
                             const previousMatchDay = index > 0 ? getMatchDay(matches[index - 1]).key : null;

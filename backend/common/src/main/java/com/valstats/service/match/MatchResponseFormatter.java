@@ -179,7 +179,9 @@ public class MatchResponseFormatter {
                 teams,
                 "",
                 false,
-                placement
+                placement,
+                getString(match, "mode"),
+                getString(match, "modeName")
         );
     }
 

@@ -48,7 +48,9 @@ public final class MatchResponses {
             Teams teams,
             String puuid,
             boolean hasDetails,
-            @JsonInclude(JsonInclude.Include.NON_NULL) MatchPlacement placement
+            @JsonInclude(JsonInclude.Include.NON_NULL) MatchPlacement placement,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String mode,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) String modeName
     ) {
     }
 

@@ -88,6 +88,8 @@ export interface Match {
     hasDetails?: boolean;
     placement?: { position: number; matchMvp: boolean; teamMvp: boolean } | null;
     puuid?: string;
+    mode?: string;
+    modeName?: string;
 }
 
 export interface MatchHistoryProps {

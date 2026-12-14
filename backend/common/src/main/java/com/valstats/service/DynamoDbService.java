@@ -272,6 +272,41 @@ public class DynamoDbService {
         }
     }
 
+    /**
+     * Distinct game modes (value -> display name) across a player's stored matches.
+     * Projects only the mode attributes, so it stays fast for large histories.
+     */
+    public Map<String, String> getStoredMatchModes(String puuid) {
+        Map<String, String> modes = new java.util.TreeMap<>();
+        Map<String, AttributeValue> lastEvaluatedKey = null;
+        do {
+            QueryRequest.Builder builder = QueryRequest.builder()
+                    .tableName(tableName)
+                    .keyConditionExpression("PK = :pk AND begins_with(SK, :seasonPrefix)")
+                    .expressionAttributeValues(Map.of(
+                            ":pk", AttributeValue.fromS("PLAYER#" + puuid),
+                            ":seasonPrefix", AttributeValue.fromS("SEASON#")
+                    ))
+                    .projectionExpression("SK, #mode, modeName")
+                    .expressionAttributeNames(Map.of("#mode", "mode"));
+            if (lastEvaluatedKey != null && !lastEvaluatedKey.isEmpty()) {
+                builder.exclusiveStartKey(lastEvaluatedKey);
+            }
+            QueryResponse response = dbClient.query(builder.build());
+            for (Map<String, AttributeValue> item : response.items()) {
+                AttributeValue sk = item.get("SK");
+                AttributeValue mode = item.get("mode");
+                if (sk == null || !sk.s().contains("#MATCH#") || mode == null
+                        || mode.s() == null || mode.s().isBlank()) continue;
+                AttributeValue name = item.get("modeName");
+                modes.putIfAbsent(mode.s(), name != null && name.s() != null && !name.s().isBlank()
+                        ? name.s() : mode.s());
+            }
+            lastEvaluatedKey = response.lastEvaluatedKey();
+        } while (lastEvaluatedKey != null && !lastEvaluatedKey.isEmpty());
+        return modes;
+    }
+
     public QueryResponse getMatchesFromGSI(
             String puuid,
             int size,

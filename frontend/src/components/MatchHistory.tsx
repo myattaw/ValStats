@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronsDown, Clock, CircleHelp, Loader2, MapPin, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Match } from "./Match/types/matchTypes";
@@ -487,6 +487,34 @@ export function MatchHistory({
 
     const canShowLoadMore = !isInitialLoading && hasMore;
 
+    const daySummaries = useMemo(() => {
+        const totals = new Map<string, {games: number; wins: number; kills: number; deaths: number; damage: number; rounds: number}>();
+        for (const match of matches) {
+            const key = getMatchDay(match).key;
+            const day = totals.get(key) ?? {games: 0, wins: 0, kills: 0, deaths: 0, damage: 0, rounds: 0};
+            day.games += 1;
+            if (match.result === "Victory") day.wins += 1;
+            const [kills, deaths] = String(match.kda ?? "").split("/").map(Number);
+            if (Number.isFinite(kills)) day.kills += kills;
+            if (Number.isFinite(deaths)) day.deaths += deaths;
+            const adr = match.adr && match.adr > 0 ? match.adr : calculateADR(match, puuid ?? undefined);
+            const rounds = Number(match.rounds_played);
+            if (adr > 0 && rounds > 0) {
+                day.damage += adr * rounds;
+                day.rounds += rounds;
+            }
+            totals.set(key, day);
+        }
+        return new Map([...totals].map(([key, day]) => [key, {
+            games: day.games,
+            wins: day.wins,
+            losses: day.games - day.wins,
+            kd: day.deaths > 0 ? (day.kills / day.deaths).toFixed(2) : day.kills.toFixed(2),
+            positiveKd: day.kills >= day.deaths,
+            adr: day.rounds > 0 ? Math.round(day.damage / day.rounds) : null
+        }]));
+    }, [matches, puuid]);
+
     return (
         <section className="match-history-panel">
             <div className="match-history-heading">
@@ -547,7 +575,9 @@ export function MatchHistory({
                             const resultBadgeColor = isVictory
                                 ? "text-[#4ade80]"
                                 : "text-[#f87171]";
-                            const rrChangeColor = match.rrChange > 0 ? "text-[#4ade80]" : match.rrChange < 0 ? "text-[#f87171]" : "text-gray-400";
+                            const isUnrated = Boolean(match.mode) && match.mode !== "competitive";
+                            const modeLabel = match.modeName || match.mode || "";
+                            const rrChangeColor =match.rrChange > 0 ? "text-[#4ade80]" : match.rrChange < 0 ? "text-[#f87171]" : "text-gray-400";
 
                             return (
                                 <div
@@ -559,6 +589,18 @@ export function MatchHistory({
                                 {startsNewDay && (
                                     <div className="match-day-divider">
                                         <span>{matchDay.label}</span>
+                                        {(() => {
+                                            const summary = daySummaries.get(matchDay.key);
+                                            if (!summary) return null;
+                                            return (
+                                                <span className="match-day-summary">
+                                                    <span>{summary.games} {summary.games === 1 ? "game" : "games"}</span>
+                                                    <span><b className="is-win">{summary.wins}W</b><i>–</i><b className="is-loss">{summary.losses}L</b></span>
+                                                    <span><small>K/D</small><b className={summary.positiveKd ? "is-win" : "is-loss"}>{summary.kd}</b></span>
+                                                    {summary.adr !== null && <span><small>ADR</small><b>{summary.adr}</b></span>}
+                                                </span>
+                                            );
+                                        })()}
                                     </div>
                                 )}
                                 <Collapsible
@@ -632,6 +674,9 @@ export function MatchHistory({
                                                                 <span className="match-result">{match.result}</span>
                                                                 <span className="match-score">{match.score} <span aria-hidden="true">–</span> {match.enemy_score}</span>
                                                             </span>
+                                                            {isUnrated ? (
+                                                            <><span className="match-rank-group match-mode-badge" title={modeLabel}><span>{modeLabel}</span></span><span className="match-rr-change" aria-hidden="true" /></>
+                                                            ) : (<>
                                                             <span className="match-rank-group">
                                                                 <img
                                                                     src={`https://media.valorant-api.com/competitivetiers/03621f52-342b-cf4e-4f86-9350a49c6d04/${match.rank_tier}/smallicon.png`}
@@ -651,6 +696,7 @@ export function MatchHistory({
                                                                     <><CircleHelp aria-hidden="true" /><span>RR unknown</span></>
                                                                 )}
                                                             </span>
+                                                            </>)}
                                                         </div>
 
                                                         <div className="match-performance-row">

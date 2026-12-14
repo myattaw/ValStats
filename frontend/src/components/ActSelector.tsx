@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MmrData } from '../types/player';
 import { Calendar } from 'lucide-react';
 import {
@@ -118,10 +118,23 @@ export function ActSelector({
         };
     }, [region, name, tag, mmrActs, mmrLoading]);
 
+    // Once per player, default to the newest (current) act as soon as acts are known.
+    const autoSelected = useRef(false);
+
     // Reset to default when player changes
     useEffect(() => {
+        autoSelected.current = false;
+        setActs([{ value: 'all', label: 'All Acts' }]);
         onActChange('all', 'All Acts');
     }, [region, name, tag]);
+
+    useEffect(() => {
+        if (autoSelected.current || !name || !tag) return;
+        const current = acts.find((act) => act.value !== 'all');
+        if (!current) return;
+        autoSelected.current = true;
+        if (selectedAct === 'all') onActChange(current.value, current.label, current.seasonKey);
+    }, [acts, name, tag, selectedAct]);
 
     return (
         <div className="filter-control">

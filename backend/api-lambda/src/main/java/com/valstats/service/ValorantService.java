@@ -803,15 +803,7 @@ public class ValorantService {
         String puuid = resolvePuuid(name, tag, region);
         if (puuid == null) return List.of();
 
-        Map<String, String> modes = new TreeMap<>();
-        for (Map<String, AttributeValue> item : dynamoDbService.getStoredMatchesForPlayer(puuid, ACT_DISCOVERY_MATCH_LIMIT, 1)) {
-            AttributeValue mode = item.get("mode");
-            if (mode == null || mode.s() == null || mode.s().isBlank()) continue;
-            AttributeValue storedName = item.get("modeName");
-            String label = storedName != null && storedName.s() != null && !storedName.s().isBlank()
-                    ? storedName.s() : mode.s();
-            modes.putIfAbsent(mode.s(), label);
-        }
+        Map<String, String> modes = new TreeMap<>(dynamoDbService.getStoredMatchModes(puuid));
 
         if (modes.isEmpty()) modes.put("competitive", "Competitive");
         return modes.entrySet().stream()

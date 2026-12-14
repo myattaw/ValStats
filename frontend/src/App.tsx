@@ -24,6 +24,15 @@ export default function App() {
   const [inputError, setInputError] = useState<string | null>(null);
   const { profile, stats, mmr, error, rankLoading, loadState, updatedAt, resolvedPlayer, region, refreshPlayerData } = usePlayerData(player, act.id, mode.id);
   const activePlayer = resolvedPlayer ?? player;
+  // Match history and insights wait for the default act, so they load once
+  // instead of loading All Acts and then swapping to the chosen act.
+  const [actReady, setActReady] = useState(false);
+  const handleDefaultActResolved = useCallback(() => setActReady(true), []);
+  useEffect(() => {
+    setActReady(false);
+    const fallback = window.setTimeout(() => setActReady(true), 6000);
+    return () => window.clearTimeout(fallback);
+  }, [region, activePlayer?.name, activePlayer?.tag]);
   const visibleLoadState = loadState === 'initial-loading' ? loadState : matchesRefreshing ? 'refreshing' : loadState;
   const statsWaitingForMatches = matchesRefreshing && (!stats || stats.matches_played === 0);
   const handleMatchRefreshComplete = useCallback(() => {
@@ -83,12 +92,12 @@ export default function App() {
                 <div><span className="eyebrow">Performance overview</span><h2>{mode.label} statistics</h2></div>
                 <div className="history-filters">
                   <GameModeSelector value={mode.id} onChange={(id, label) => setMode({ id, label })} region={region} name={activePlayer?.name ?? ''} tag={activePlayer?.tag ?? ''} refreshKey={nameHistoryRefreshVersion}/>
-                  <ActSelector selectedAct={act.id} onActChange={(id, label, seasonKey) => setAct({ id, label, seasonKey })} region={region} name={activePlayer?.name ?? ''} tag={activePlayer?.tag ?? ''} mmr={mmr} mmrLoading={rankLoading} />
+                  <ActSelector selectedAct={act.id} onActChange={(id, label, seasonKey) => setAct({ id, label, seasonKey })} onDefaultResolved={handleDefaultActResolved} region={region} name={activePlayer?.name ?? ''} tag={activePlayer?.tag ?? ''} mmr={mmr} mmrLoading={rankLoading} />
                 </div>
               </div>
               <StatsOverview stats={stats} loading={rankLoading || statsWaitingForMatches} />
             </section>
-            {region && activePlayer?.name && activePlayer.tag && (
+            {region && activePlayer?.name && activePlayer.tag && actReady && (
               <div className="dashboard-split">
                 <aside className="dashboard-aside" aria-label="Rank and insights">
                   <RankHistory region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} refreshKey={nameHistoryRefreshVersion} />

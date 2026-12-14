@@ -273,6 +273,35 @@ public class DynamoDbService {
     }
 
     /**
+     * Lightweight per-match season facts (SK, seasonName, seasonShort) across a
+     * player's stored matches, for act discovery without reading full rows.
+     */
+    public List<Map<String, AttributeValue>> getStoredMatchSeasonKeys(String puuid) {
+        List<Map<String, AttributeValue>> rows = new ArrayList<>();
+        Map<String, AttributeValue> lastEvaluatedKey = null;
+        do {
+            QueryRequest.Builder builder = QueryRequest.builder()
+                    .tableName(tableName)
+                    .keyConditionExpression("PK = :pk AND begins_with(SK, :seasonPrefix)")
+                    .expressionAttributeValues(Map.of(
+                            ":pk", AttributeValue.fromS("PLAYER#" + puuid),
+                            ":seasonPrefix", AttributeValue.fromS("SEASON#")
+                    ))
+                    .projectionExpression("SK, seasonName, seasonShort");
+            if (lastEvaluatedKey != null && !lastEvaluatedKey.isEmpty()) {
+                builder.exclusiveStartKey(lastEvaluatedKey);
+            }
+            QueryResponse response = dbClient.query(builder.build());
+            for (Map<String, AttributeValue> item : response.items()) {
+                AttributeValue sk = item.get("SK");
+                if (sk != null && sk.s() != null && sk.s().contains("#MATCH#")) rows.add(item);
+            }
+            lastEvaluatedKey = response.lastEvaluatedKey();
+        } while (lastEvaluatedKey != null && !lastEvaluatedKey.isEmpty());
+        return rows;
+    }
+
+    /**
      * Distinct game modes (value -> display name) across a player's stored matches.
      * Projects only the mode attributes, so it stays fast for large histories.
      */

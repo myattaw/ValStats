@@ -101,6 +101,9 @@ public class MatchDataService {
                     : dynamoDbService.getMatchesFromGSI(puuid, querySize, queryCursor);
 
             var matching = response.items().stream()
+                    // A season partition also holds its summary row (SK "SEASON#<id>"),
+                    // which has no matchId and must not be formatted as a match.
+                    .filter(item -> item.containsKey("matchId"))
                     .filter(item -> "all".equals(normalizedMode)
                             || (item.containsKey("mode") && normalizedMode.equals(item.get("mode").s())))
                     .toList();

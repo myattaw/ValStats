@@ -69,6 +69,21 @@ class MatchDataServiceTest {
     }
 
     @Test
+    void allModesActQuerySkipsTheSeasonSummaryRow() {
+        var dynamo = mock(DynamoDbService.class);
+        var processor = new MatchProcessor(mock(software.amazon.awssdk.services.dynamodb.DynamoDbClient.class), List.of());
+        var match = processor.storedMatchItem(RecentMatchMapper.summary(RecentMatchMapperTest.fullMatch(), "p1").orElseThrow(), "p1");
+        match.put("SK", AttributeValue.fromS("SEASON#s1#MATCH#0001#m1"));
+        var summaryRow = Map.of("PK", AttributeValue.fromS("PLAYER#p1"), "SK", AttributeValue.fromS("SEASON#s1"));
+        when(dynamo.getMatchesBySeasonPaginated("p1", "s1", 20, null))
+                .thenReturn(QueryResponse.builder().items(List.of(match, summaryRow)).build());
+        var service = new MatchDataService(dynamo, mock(ValorantApiClient.class), new MatchResponseFormatter(), processor,
+                mock(HenrikApiRequestQueue.class), mock(FullMatchCache.class));
+        var result = service.getPlayerMatches("p1", "na", "Player", "Tag", 20, null, "s1", "all");
+        assertEquals(1, result.data().size());
+    }
+
+    @Test
     void bootstrapFillsAPartialCompetitiveCacheWithoutDuplicateMatches() {
         var api = mock(ValorantApiClient.class);
         var dynamo = mock(DynamoDbService.class);

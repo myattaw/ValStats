@@ -750,8 +750,7 @@ public class ValorantService {
         String puuid = resolvePuuid(name, tag, region);
         if (puuid == null) return List.of();
 
-        List<Map<String, AttributeValue>> items =
-                dynamoDbService.getStoredMatchesForPlayer(puuid, ACT_DISCOVERY_MATCH_LIMIT, 1);
+        List<Map<String, AttributeValue>> items = dynamoDbService.getStoredMatchSeasonKeys(puuid);
 
         Map<String, Long> seasonLatestGame = new HashMap<>();
         Map<String, String> seasonLabels = new HashMap<>();

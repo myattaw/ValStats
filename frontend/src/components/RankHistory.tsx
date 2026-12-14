@@ -29,6 +29,11 @@ function tierIcon(tier: number) {
   return `https://media.valorant-api.com/competitivetiers/${TIER_SET}/${tier}/smallicon.png`;
 }
 
+/** Season ids are UUIDs; anything else (Henrik sometimes sends "0") means unknown. */
+function validSeason(id: string | undefined) {
+  return Boolean(id && id.length >= 32);
+}
+
 function signed(value: number) {
   return `${value > 0 ? '+' : value < 0 ? '−' : '±'}${Math.abs(value)}`;
 }
@@ -105,11 +110,23 @@ function RankChart({ points }: { points: RankPoint[] }) {
     const area = `${line}L${x(points.length - 1).toFixed(1)},${PAD.top + plotH}L${x(0).toFixed(1)},${PAD.top + plotH}Z`;
 
     // Act boundaries: a hairline where the act changes, labelled when there is room.
+    // Games with no recorded act are skipped, so a gap in the data never reads as a new act.
     const acts: { x: number; label: string; showLabel: boolean }[] = [];
+    const shortNames = new Map<string, string>();
+    points.forEach((point) => {
+      if (validSeason(point.seasonId) && point.seasonShort) shortNames.set(point.seasonId, point.seasonShort);
+    });
+    let currentAct = '';
+    let currentIndex = -1;
     points.forEach((point, i) => {
-      if (i > 0 && point.seasonShort !== points[i - 1].seasonShort) {
-        acts.push({ x: (x(i - 1) + x(i)) / 2, label: point.seasonShort, showLabel: false });
+      const act = validSeason(point.seasonId) ? point.seasonId : point.seasonShort;
+      if (!act) return;
+      if (currentAct && act !== currentAct) {
+        const label = point.seasonShort || shortNames.get(point.seasonId) || '';
+        acts.push({ x: (x(currentIndex) + x(i)) / 2, label, showLabel: false });
       }
+      currentAct = act;
+      currentIndex = i;
     });
     acts.forEach((act, i) => {
       const next = acts[i + 1]?.x ?? PAD.left + plotW;

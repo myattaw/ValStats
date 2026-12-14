@@ -51,9 +51,9 @@ class RankHistoryServiceTest {
         DynamoDbService db = mock(DynamoDbService.class);
         when(db.getMMRHistory("p")).thenReturn(List.of(
                 mmr("m2", 200, 2110, -15, 24, "Unknown", null),
-                mmr("m1", 100, 2125, 25, 24, "Immortal 1", "s1")));
+                mmr("m1", 100, 2125, 25, 24, "Immortal 1", "11111111-1111-1111-1111-111111111111")));
         when(db.getStoredMatchesForPlayer(eq("p"), anyInt(), anyInt())).thenReturn(List.of(
-                match("m2", "s1", "Red", 11, 13)));
+                match("m2", "11111111-1111-1111-1111-111111111111", "Red", 11, 13)));
 
         var result = points(new RankHistoryService(db).getRankHistory("p", "all"));
 
@@ -61,7 +61,20 @@ class RankHistoryServiceTest {
         assertEquals("Immortal 1", result.get(1).get("tierName"), "unknown names fall back to the tier table");
         assertEquals("loss", result.get(1).get("result"));
         assertEquals("11-13", result.get(1).get("score"));
-        assertEquals("s1", result.get(1).get("seasonId"), "act comes from the match row when the MMR row lacks it");
+        assertEquals("11111111-1111-1111-1111-111111111111", result.get(1).get("seasonId"), "act comes from the match row when the MMR row lacks it");
+    }
+
+    @Test
+    void placeholderSeasonIdsFallBackToTheMatchRow() {
+        DynamoDbService db = mock(DynamoDbService.class);
+        when(db.getMMRHistory("p")).thenReturn(List.of(mmr("m1", 100, 2125, 25, 24, "Immortal 1", "0")));
+        when(db.getStoredMatchesForPlayer(eq("p"), anyInt(), anyInt())).thenReturn(List.of(
+                match("m1", "11111111-1111-1111-1111-111111111111", "Blue", 11, 13)));
+
+        var result = points(new RankHistoryService(db).getRankHistory("p", "11111111-1111-1111-1111-111111111111"));
+
+        assertEquals(1, result.size());
+        assertEquals("e11a3", result.get(0).get("seasonShort"));
     }
 
     @Test
@@ -69,15 +82,15 @@ class RankHistoryServiceTest {
         DynamoDbService db = mock(DynamoDbService.class);
         when(db.getMMRHistory("p")).thenReturn(List.of(
                 mmr("m1", 100, 2125, 25, 24, "Immortal 1", null),
-                mmr("m1", 101, 2125, 25, 24, "Immortal 1", "s1"),
-                mmr("m2", 300, 0, 0, 0, "Unrated", "s1"),
-                mmr("m3", 400, 1900, 18, 22, "Ascendant 2", "s0")));
+                mmr("m1", 101, 2125, 25, 24, "Immortal 1", "11111111-1111-1111-1111-111111111111"),
+                mmr("m2", 300, 0, 0, 0, "Unrated", "11111111-1111-1111-1111-111111111111"),
+                mmr("m3", 400, 1900, 18, 22, "Ascendant 2", "00000000-0000-0000-0000-000000000000")));
         when(db.getStoredMatchesForPlayer(eq("p"), anyInt(), anyInt())).thenReturn(List.of());
 
-        var result = points(new RankHistoryService(db).getRankHistory("p", "s1"));
+        var result = points(new RankHistoryService(db).getRankHistory("p", "11111111-1111-1111-1111-111111111111"));
 
         assertEquals(1, result.size());
         assertEquals("m1", result.get(0).get("matchId"));
-        assertEquals("s1", result.get(0).get("seasonId"));
+        assertEquals("11111111-1111-1111-1111-111111111111", result.get(0).get("seasonId"));
     }
 }

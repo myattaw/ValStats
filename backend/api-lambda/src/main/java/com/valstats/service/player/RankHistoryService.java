@@ -46,7 +46,7 @@ public class RankHistoryService {
         for (var row : dynamoDbService.getMMRHistory(puuid)) {
             String id = s(row, "matchId");
             if (id.isBlank() || n(row, "timestamp") <= 0) continue;
-            byMatch.merge(id, row, (a, b) -> s(a, "seasonId").isBlank() && !s(b, "seasonId").isBlank() ? b : a);
+            byMatch.merge(id, row, (a, b) -> seasonOf(a).isBlank() && !seasonOf(b).isBlank() ? b : a);
         }
 
         List<Map<String, Object>> points = new ArrayList<>();
@@ -54,7 +54,7 @@ public class RankHistoryService {
         for (var entry : byMatch.entrySet()) {
             var mmr = entry.getValue();
             var match = matches.get(entry.getKey());
-            String pointSeason = firstNonBlank(s(mmr, "seasonId"), match == null ? "" : s(match, "seasonId"));
+            String pointSeason = firstNonBlank(seasonOf(mmr), match == null ? "" : seasonOf(match));
             String seasonShort = firstNonBlank(s(mmr, "seasonShort"), match == null ? "" : s(match, "seasonShort"));
             if (!"all".equalsIgnoreCase(season) && !season.equals(pointSeason)) continue;
             // Placement games before a rank exists report tier 0 and carry no RR.
@@ -102,6 +102,12 @@ public class RankHistoryService {
                 .map(e -> Map.of("id", e.getKey(), "short", e.getValue() == null ? "" : e.getValue()))
                 .toList());
         return Map.of("status", 200, "data", data);
+    }
+
+    /** Season ids are UUIDs; Henrik sometimes reports placeholders such as "0", which mean unknown. */
+    static String seasonOf(Map<String, AttributeValue> row) {
+        String id = s(row, "seasonId");
+        return id.length() >= 32 ? id : "";
     }
 
     static String tierName(String stored, int tier) {

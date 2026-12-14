@@ -106,7 +106,15 @@ public final class ValStatsApplicationStack extends Stack {
                         "REFRESH_QUEUE_URL", refreshQueue.getQueueUrl(),
                         "HISTORY_QUEUE_URL", nameHistoryQueue.getQueueUrl(),
                         "ADMIN_EMAIL", adminEmail,
-                        "ADMIN_FROM_EMAIL", adminFromEmail)))
+                        "ADMIN_FROM_EMAIL", adminFromEmail,
+                        // The common module's application.yml shadows api-lambda's on the
+                        // classpath, so the interactive limits are pinned here: a Henrik 429
+                        // must fail fast instead of sleeping in a request and holding one of
+                        // the account's few Lambda concurrency slots until the 30s timeout.
+                        "HENRIK_API_RATE_LIMIT_MAX_RETRIES", "1",
+                        "HENRIK_API_RATE_LIMIT_MAX_RETRY_DELAY_SECONDS", "3",
+                        "MICRONAUT_HTTP_CLIENT_CONNECT_TIMEOUT", "3s",
+                        "MICRONAUT_HTTP_CLIENT_READ_TIMEOUT", "6s")))
                 .build();
 
         Function syncFunction = Function.Builder.create(this, "SyncFunction")

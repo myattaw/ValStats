@@ -180,10 +180,12 @@
   .dashboard-main .match-result-score { gap: 6px; }
   .dashboard-main .match-result { font-size: 12px; }
   .dashboard-main .match-entry-grid .match-score { font-size: 16px; }
-  .dashboard-main .match-entry-grid .rank-name-full { display: none !important; }
-  .dashboard-main .match-entry-grid .rank-name-compact { display: inline !important; }
-  .dashboard-main .match-rank-icon { width: 18px; height: 18px; flex-basis: 18px; }
-  .dashboard-main .match-rank-group { gap: 4px; font-size: 10px; }
+  .dashboard-main .match-entry-grid .rank-name-full { display: inline !important; font-size: 12px; }
+  .dashboard-main .match-entry-grid .rank-name-compact { display: none !important; }
+  .dashboard-main .match-rank-group .match-rank-icon { left: 8px; width: 40px; height: 40px; flex-basis: 40px; }
+  .dashboard-main .match-primary-row > .match-rank-group,
+  .dashboard-main .match-primary-row > .match-rr-change { padding-left: 56px; }
+  .dashboard-main .match-rank-group { gap: 4px; font-size: 12px; }
   .dashboard-main .match-rr-change { font-size: 10px; }
   .dashboard-main .match-state-badge { padding-inline: 6px; font-size: 9px; }
   .dashboard-main .match-entry-grid .match-server-time { font-size: 9px; }

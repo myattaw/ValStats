@@ -1,0 +1,60 @@
+/* Compact player header: the profile and the stats read as one card, and the
+   mode/act filters sit on the stats row instead of in their own header bar. */
+
+.overview-row { display: flex; align-items: center; gap: 12px; padding: 6px 14px 6px 6px; }
+.overview-row > .stats-grid { flex: 1; min-width: 0; }
+.overview-panel .overview-row > .stats-grid { padding: 0; gap: 0; }
+.overview-filters { flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 8px; }
+/* The dropdowns carry their own icons; keep the labels for screen readers only. */
+.overview-filters .filter-control > span {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+.overview-filters .filter-trigger,
+.overview-filters .mode-selector button { min-height: 32px; }
+
+@media (min-width: 768px) {
+  /* Join the two panels into one card. */
+  .dashboard > .profile-panel { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  .dashboard > .profile-panel + .overview-panel {
+    margin-top: -16px; border-top-color: rgba(255,255,255,.06);
+    border-top-left-radius: 0; border-top-right-radius: 0;
+  }
+
+  .dashboard > .profile-panel { min-height: 0; padding: 14px 22px; gap: 22px; }
+  .dashboard > .profile-panel .player-card { width: 68px; height: 68px; }
+  .dashboard > .profile-panel .profile-info { gap: 4px; }
+  .dashboard > .profile-panel .rank-card { min-height: 68px; padding-block: 4px; }
+  .dashboard > .profile-panel .rank-icon { width: 46px; height: 46px; }
+  .dashboard > .profile-panel .rank-icon img { width: 42px; height: 42px; }
+  .dashboard > .profile-panel .win-ring { width: 48px; height: 48px; }
+  .dashboard > .profile-panel .act-rank-triangle { transform: scale(.72); margin-inline: -10px; }
+
+  .overview-panel .overview-row .stat-card { min-height: 54px; padding: 6px 10px; }
+  .overview-panel .overview-row .stat-card + .stat-card { position: relative; }
+  .overview-panel .overview-row .stat-card + .stat-card::before {
+    content: ""; display: block; position: absolute; left: 0; top: 30%; bottom: 30%;
+    width: 1px; background: rgba(255,255,255,.06);
+  }
+}
+
+@media (min-width: 1200px) {
+  .dashboard > .profile-panel + .overview-panel { margin-top: -16px; }
+  .dashboard > .profile-panel { padding: 16px 26px; }
+  .dashboard > .profile-panel .player-card { width: 76px; height: 76px; }
+  .dashboard > .profile-panel .rank-card { min-height: 76px; padding-inline: 26px; }
+  .dashboard > .profile-panel .rank-icon { width: 52px; height: 52px; }
+  .dashboard > .profile-panel .rank-icon img { width: 48px; height: 48px; }
+}
+
+/* Too narrow for stats and filters side by side: filters go on top. */
+@media (max-width: 1099px) {
+  .overview-row { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 10px 6px; }
+  .overview-filters { order: -1; justify-content: flex-end; }
+}
+@media (max-width: 767px) {
+  .overview-filters { display: grid; grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .overview-filters .filter-control,
+  .overview-filters .filter-trigger,
+  .overview-filters .mode-selector,
+  .overview-filters .mode-selector button { width: 100%; max-width: none; }
+}

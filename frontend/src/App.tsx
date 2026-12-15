@@ -87,15 +87,14 @@ export default function App() {
           <div className="dashboard">
             {(inputError || error) && <div className="error-banner"><AlertCircle size={18} />{inputError || error}</div>}
             <PlayerProfile profile={profile} mmr={mmr} seasonKey={act.seasonKey} actLabel={act.label} loading={loadState === 'initial-loading'} loadState={visibleLoadState} updatedAt={updatedAt} nameHistoryRefreshVersion={nameHistoryRefreshVersion} />
-            <section className="overview-panel">
-              <div className="section-toolbar">
-                <div><span className="eyebrow">Performance overview</span><h2>{mode.label} statistics</h2></div>
-                <div className="history-filters">
+            <section className="overview-panel" aria-label={`${mode.label} statistics`}>
+              <div className="overview-row">
+                <StatsOverview stats={stats} loading={rankLoading || statsWaitingForMatches} />
+                <div className="history-filters overview-filters">
                   <GameModeSelector value={mode.id} onChange={(id, label) => setMode({ id, label })} region={region} name={activePlayer?.name ?? ''} tag={activePlayer?.tag ?? ''} refreshKey={nameHistoryRefreshVersion}/>
                   <ActSelector selectedAct={act.id} onActChange={(id, label, seasonKey) => setAct({ id, label, seasonKey })} onDefaultResolved={handleDefaultActResolved} region={region} name={activePlayer?.name ?? ''} tag={activePlayer?.tag ?? ''} mmr={mmr} mmrLoading={rankLoading} />
                 </div>
               </div>
-              <StatsOverview stats={stats} loading={rankLoading || statsWaitingForMatches} />
             </section>
             {region && activePlayer?.name && activePlayer.tag && actReady && (
               <div className="dashboard-split">

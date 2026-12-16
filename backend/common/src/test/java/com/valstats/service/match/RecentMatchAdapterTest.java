@@ -48,6 +48,40 @@ class RecentMatchAdapterTest {
         assertFalse(view.has("source_v4"));
     }
 
+    @Test void abilityKillsWithNullWeaponFieldsLeaveTheWeaponOut() throws Exception {
+        Map<String, Object> raw = new ObjectMapper().readValue("""
+            {"metadata":{"match_id":"m2","started_at":"2026-09-27T04:40:47.939Z"},
+             "kills":[
+               {"round":0,"killer":{"puuid":"p1"},"victim":{"puuid":"p2"},"weapon":{"id":null,"name":null,"type":"Ability"}},
+               {"round":0,"killer":{"puuid":"p1"},"victim":{"puuid":"p3"},"weapon":{"id":null,"name":null,"type":"Weapon"}},
+               {"round":0,"killer":{"puuid":"p1"},"victim":{"puuid":"p4"},"weapon":{"id":"vandal","name":"Vandal","type":"Weapon"}}]}
+            """, new TypeReference<>() {});
+        var kills = (java.util.List<?>) RecentMatchAdapter.adapt(raw).get("kills");
+        var ability = (Map<?, ?>) kills.get(0);
+        var noId = (Map<?, ?>) kills.get(1);
+        var vandal = (Map<?, ?>) kills.get(2);
+        assertFalse(ability.containsKey("damage_weapon_name"));
+        assertFalse(ability.containsKey("damage_weapon_assets"));
+        assertFalse(noId.containsKey("damage_weapon_assets"), "No icon URL is built around a missing id");
+        assertEquals("Vandal", vandal.get("damage_weapon_name"));
+        assertEquals("https://media.valorant-api.com/weapons/vandal/killstreamicon.png",
+                ((Map<?, ?>) vandal.get("damage_weapon_assets")).get("killfeed_icon"));
+    }
+
+    @Test void cachedNullTextWeaponsAreDroppedWhenServed() {
+        var full = RecentMatchMapperTest.fullMatch();
+        full.put("kills", java.util.List.of(
+                Map.of("killer_puuid", "p1", "victim_puuid", "p2", "damage_weapon_name", "null",
+                        "damage_weapon_assets", Map.of("killfeed_icon", "https://media.valorant-api.com/weapons/null/killstreamicon.png")),
+                Map.of("killer_puuid", "p1", "victim_puuid", "p3", "damage_weapon_name", "Vandal",
+                        "damage_weapon_assets", Map.of("killfeed_icon", "https://media.valorant-api.com/weapons/vandal/killstreamicon.png"))));
+        var kills = (java.util.List<?>) MatchDetailProjection.forDisplay(full).get("kills");
+        var stale = (Map<?, ?>) kills.get(0);
+        assertFalse(stale.containsKey("damage_weapon_name"));
+        assertFalse(stale.containsKey("damage_weapon_assets"));
+        assertEquals("Vandal", ((Map<?, ?>) kills.get(1)).get("damage_weapon_name"));
+    }
+
     @Test void existingV2AndV3DetailPayloadsRemainCompatible() {
         var existing = RecentMatchMapperTest.fullMatch();
         assertSame(existing, RecentMatchAdapter.adapt(existing));

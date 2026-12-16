@@ -86,9 +86,18 @@ final class MatchDetailProjection {
     private static String text(Object value) { return value == null ? "" : value.toString(); }
 
     private static Map<String, Object> kill(Object value) {
-        return pick(map(value), "round", "killer_puuid", "killer_display_name", "victim_puuid", "victim_display_name",
+        var kill = pick(map(value), "round", "killer_puuid", "killer_display_name", "victim_puuid", "victim_display_name",
                 "damage_weapon_name", "damage_weapon_assets", "finishing_damage", "is_headshot", "kill_time_in_round",
                 "player_locations_on_kill", "player_locations", "victim_death_location");
+        // Matches cached before the adapter fix hold the text "null" for a missing weapon.
+        if (isNullText(kill.get("damage_weapon_name"))) kill.remove("damage_weapon_name");
+        var icon = map(kill.get("damage_weapon_assets")).get("killfeed_icon");
+        if (icon instanceof String url && (url.contains("/null/") || isNullText(url))) kill.remove("damage_weapon_assets");
+        return kill;
+    }
+
+    private static boolean isNullText(Object value) {
+        return value instanceof String text && (text.isBlank() || "null".equals(text.trim()));
     }
 
     private static Map<?, ?> map(Object value) { return value instanceof Map<?, ?> fields ? fields : Map.of(); }

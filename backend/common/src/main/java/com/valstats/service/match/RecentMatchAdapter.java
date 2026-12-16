@@ -76,10 +76,14 @@ final class RecentMatchAdapter {
             converted.put("killer_display_name", displayName(kill.path("killer")));
             converted.put("victim_puuid", kill.path("victim").path("puuid").asText());
             converted.put("victim_display_name", displayName(kill.path("victim")));
-            converted.put("damage_weapon_name", kill.path("weapon").path("name").asText());
-            if ("Weapon".equalsIgnoreCase(kill.path("weapon").path("type").asText())) {
+            // asText() turns a JSON null into the text "null", so only copy values that are really there.
+            JsonNode weapon = kill.path("weapon");
+            String weaponName = presentText(weapon.path("name"));
+            if (weaponName != null) converted.put("damage_weapon_name", weaponName);
+            String weaponId = presentText(weapon.path("id"));
+            if (weaponId != null && "Weapon".equalsIgnoreCase(weapon.path("type").asText())) {
                 converted.putObject("damage_weapon_assets").put("killfeed_icon",
-                        "https://media.valorant-api.com/weapons/" + kill.path("weapon").path("id").asText() + "/killstreamicon.png");
+                        "https://media.valorant-api.com/weapons/" + weaponId + "/killstreamicon.png");
             }
             if (kill.hasNonNull("location")) converted.set("victim_death_location", kill.get("location"));
             var locations = converted.putArray("player_locations_on_kill");
@@ -97,6 +101,13 @@ final class RecentMatchAdapter {
         String name = player.path("name").asText("");
         String tag = player.path("tag").asText("");
         return tag.isBlank() ? name : name + "#" + tag;
+    }
+
+    /** The node's text, or null when it is missing, JSON null, blank, or the text "null". */
+    static String presentText(JsonNode node) {
+        if (node == null || !node.isTextual()) return null;
+        String text = node.asText().trim();
+        return text.isEmpty() || "null".equals(text) ? null : text;
     }
 
     private static void copy(JsonNode from, ObjectNode to, String... keys) {

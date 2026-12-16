@@ -211,7 +211,9 @@ class MatchDataServiceTest {
         var service = new MatchDataService(mock(DynamoDbService.class), api, new MatchResponseFormatter(),
                 mock(MatchProcessor.class), new HenrikApiRequestQueue(100_000, 10, 0, 1), cache);
         service.getMatchDetails("m1");
-        assertEquals(Map.of("status", 200, "cached", true, "data", full), service.getMatchDetails("m1"));
+        // Served as the full cached match plus the damage summary used by the Duels panel.
+        assertEquals(Map.of("status", 200, "cached", true, "data", MatchDetailProjection.withDamageMatrix(full)),
+                service.getMatchDetails("m1"));
         verify(api).getMatchById("m1");
         verify(cache).put("m1", full);
     }

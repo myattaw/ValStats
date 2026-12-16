@@ -485,7 +485,7 @@ public class MatchDataService {
         var cached = fullMatchCache.get(matchId);
         if (cached.isPresent()) {
             fullMatchCache.persistPlacements(matchId, cached.get());
-            return Map.of("status", 200, "cached", true, "data", cached.get());
+            return Map.of("status", 200, "cached", true, "data", MatchDetailProjection.withDamageMatrix(cached.get()));
         }
         LOG.info("Fetching full match details for {}", matchId);
         Map<String, Object> response = apiRequestQueue.execute(
@@ -496,6 +496,9 @@ public class MatchDataService {
             Map<String, Object> data = new HashMap<>();
             raw.forEach((key, value) -> data.put(key.toString(), value));
             fullMatchCache.put(matchId, data);
+            Map<String, Object> withDamage = new HashMap<>(response);
+            withDamage.put("data", MatchDetailProjection.withDamageMatrix(data));
+            return withDamage;
         }
         return response;
     }

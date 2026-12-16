@@ -206,7 +206,11 @@ export const normalizeMatchDetails = (matchData: any): MatchDetails => {
         })(),
     }));
 
-    return { players: normalizedPlayers, rounds };
+    const damage = (Array.isArray(matchData.damage_matrix) ? matchData.damage_matrix : [])
+        .filter((row: any) => row?.from && row?.to && Number.isFinite(Number(row.damage)))
+        .map((row: any) => ({ from: String(row.from), to: String(row.to), damage: Number(row.damage) }));
+
+    return { players: normalizedPlayers, rounds, damage };
 };
 
 function getOrdinal(value: number) {

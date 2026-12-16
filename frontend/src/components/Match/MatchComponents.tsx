@@ -263,6 +263,63 @@ export const MatchPlayerRow = ({player, teamStyle, partyColor, rounds_played, ro
     );
 };
 
+type Duel = { player: PlayerStats; kills: number; deaths: number; dealt: number; received: number };
+
+/** How the viewer fared against each other player: kills/deaths between them and damage both ways. */
+const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; viewer: PlayerStats; freeForAll: boolean }) => {
+    const hasDamage = details.damage.length > 0;
+    const kills = details.rounds.flatMap((round) => round.kills);
+    const duels: Duel[] = details.players.filter((player) => player.puuid !== viewer.puuid).map((player) => ({
+        player,
+        kills: kills.filter((kill) => kill.killerPuuid === viewer.puuid && kill.victimPuuid === player.puuid).length,
+        deaths: kills.filter((kill) => kill.killerPuuid === player.puuid && kill.victimPuuid === viewer.puuid).length,
+        dealt: details.damage.find((row) => row.from === viewer.puuid && row.to === player.puuid)?.damage ?? 0,
+        received: details.damage.find((row) => row.from === player.puuid && row.to === viewer.puuid)?.damage ?? 0,
+    }));
+    const isTeammate = (player: PlayerStats) => !freeForAll && player.team?.toLowerCase() === viewer.team?.toLowerCase();
+    const opponents = duels.filter((duel) => !isTeammate(duel.player))
+        .sort((a, b) => b.kills - a.kills || b.dealt - a.dealt || a.deaths - b.deaths);
+    // Teammates only appear when there was friendly fire.
+    const friendlyFire = duels.filter((duel) => isTeammate(duel.player) && (duel.dealt > 0 || duel.received > 0 || duel.kills > 0 || duel.deaths > 0))
+        .sort((a, b) => b.dealt - a.dealt);
+    if (!opponents.length) return null;
+
+    const damage = (value: number) => hasDamage ? value.toLocaleString() : '—';
+    const renderRow = (duel: Duel, friendly = false) => {
+        const outcome = friendly ? 'friendly' : duel.kills > duel.deaths ? 'won' : duel.kills < duel.deaths ? 'lost' : 'even';
+        const totalDamage = duel.dealt + duel.received;
+        const dealtShare = totalDamage ? Math.round((duel.dealt / totalDamage) * 100) : 50;
+        return <tr key={duel.player.puuid} className={`h2h-row is-${outcome}`}>
+            <td className="h2h-player">
+                {duel.player.agentIcon ? <img src={duel.player.agentIcon} alt=""/> : <span className="h2h-agent-fallback">{duel.player.agent?.[0]}</span>}
+                <a href={playerUuidPath(duel.player.puuid)}>{duel.player.name}{duel.player.tag && <i>#{duel.player.tag}</i>}</a>
+            </td>
+            <td className="num h2h-kills">{duel.kills}</td>
+            <td className="num h2h-deaths">{duel.deaths}</td>
+            <td className="num">{damage(duel.dealt)}</td>
+            <td className="num">{damage(duel.received)}</td>
+            <td className="h2h-bar-cell" aria-hidden="true">
+                {hasDamage && !friendly && <span className="h2h-bar" title={`${dealtShare}% of the damage between you`}><i style={{width: `${dealtShare}%`}}/></span>}
+            </td>
+        </tr>;
+    };
+
+    return <section className="h2h" aria-label="Head to head">
+        <header><h4>Head to head</h4><small>Kills and damage between you and each {freeForAll ? 'player' : 'opponent'}</small></header>
+        <div className="h2h-scroll">
+            <table className="h2h-table">
+                <thead><tr><th>{freeForAll ? 'Player' : 'Opponent'}</th><th className="num">Kills</th><th className="num">Deaths</th><th className="num">Dealt</th><th className="num">Received</th><th className="h2h-bar-cell"><span className="sr-only">Damage share</span></th></tr></thead>
+                <tbody>{opponents.map((duel) => renderRow(duel))}</tbody>
+                {friendlyFire.length > 0 && <tbody className="h2h-friendly">
+                    <tr className="h2h-group"><th colSpan={6}>Friendly fire</th></tr>
+                    {friendlyFire.map((duel) => renderRow(duel, true))}
+                </tbody>}
+            </table>
+        </div>
+        {!hasDamage && <p className="h2h-note">Damage totals aren't available for this match.</p>}
+    </section>;
+};
+
 const formatRoundTime = (milliseconds: number) => {
     const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
     return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
@@ -589,8 +646,11 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
             </div> : <div className="empty-details">Round data was not supplied by the match provider.</div>}
         </div>}
 
-        {activeTab === 'performance' && <div className="match-performance-grid">
-            {viewer ? [['Kills', viewer.kills], ['Deaths', viewer.deaths], ['Assists', viewer.assists], ['ACS', roundsPlayed ? Math.round(viewer.score / roundsPlayed) : 0], ['ADR', roundsPlayed ? Math.round(viewer.damage_made / roundsPlayed) : 0], ['Headshot %', getHeadshotPercentage(viewer)], ['K/D', viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>) : <p className="empty-details">Performance data unavailable.</p>}
+        {activeTab === 'performance' && <div className="tab-performance">
+            <div className="match-performance-grid">
+                {viewer ? [['Kills', viewer.kills], ['Deaths', viewer.deaths], ['Assists', viewer.assists], ['ACS', roundsPlayed ? Math.round(viewer.score / roundsPlayed) : 0], ['ADR', roundsPlayed ? Math.round(viewer.damage_made / roundsPlayed) : 0], ['Headshot %', getHeadshotPercentage(viewer)], ['K/D', viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>) : <p className="empty-details">Performance data unavailable.</p>}
+            </div>
+            {viewer && <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>}
         </div>}
     </div>;
 };

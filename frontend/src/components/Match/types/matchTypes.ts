@@ -57,9 +57,18 @@ export interface MatchRound {
     kills: RoundKill[];
 }
 
+/** Total damage one player dealt to another over the match. */
+export interface DamagePair {
+    from: string;
+    to: string;
+    damage: number;
+}
+
 export interface MatchDetails {
     players: PlayerStats[];
     rounds: MatchRound[];
+    /** Empty when the backend did not supply damage events. */
+    damage: DamagePair[];
 }
 
 export interface Match {

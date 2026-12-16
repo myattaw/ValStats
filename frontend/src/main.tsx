@@ -8,6 +8,7 @@ import "./styles/match-tabs-polish.css";
 import "./styles/mobile-match-fixes.css";
 import "./styles/insights.css";
 import "./styles/compact-header.css";
+import "./styles/head-to-head.css";
 
 installApiRetry();
 

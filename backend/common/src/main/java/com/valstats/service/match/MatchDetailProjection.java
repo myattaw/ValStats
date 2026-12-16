@@ -29,8 +29,61 @@ final class MatchDetailProjection {
             }
             return round;
         }).toList());
+        result.put("damage_matrix", damageMatrix(data));
         return result;
     }
+
+    /** The full match with a compact damage summary added; the source map is not changed. */
+    static Map<String, Object> withDamageMatrix(Map<String, Object> data) {
+        Map<String, Object> result = new LinkedHashMap<>(data);
+        result.put("damage_matrix", damageMatrix(data));
+        return result;
+    }
+
+    /**
+     * Total damage each player dealt to each other player over the match, as
+     * {from, to, damage} rows. The per-round damage events this is built from
+     * are far too large to send to the page.
+     */
+    static List<Map<String, Object>> damageMatrix(Map<String, Object> data) {
+        Map<String, Map<String, Integer>> totals = new LinkedHashMap<>();
+        addRoundDamage(totals, list(data.get("rounds")));
+        // Matches adapted from v4 keep their damage events only in the original payload.
+        if (totals.isEmpty()) addRoundDamage(totals, list(map(data.get("source_v4")).get("rounds")));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        totals.forEach((from, targets) -> targets.forEach((to, damage) ->
+                rows.add(Map.of("from", from, "to", to, "damage", damage))));
+        return rows;
+    }
+
+    private static void addRoundDamage(Map<String, Map<String, Integer>> totals, List<?> rounds) {
+        for (Object round : rounds) {
+            var fields = map(round);
+            // v2 rounds: player_stats[].player_puuid, damage_events[].receiver_puuid
+            for (Object stat : list(fields.get("player_stats"))) {
+                var player = map(stat);
+                String from = text(player.get("player_puuid"));
+                for (Object event : list(player.get("damage_events"))) {
+                    add(totals, from, text(map(event).get("receiver_puuid")), map(event).get("damage"));
+                }
+            }
+            // v4 rounds: stats[].player.puuid, damage_events[].player.puuid
+            for (Object stat : list(fields.get("stats"))) {
+                var player = map(stat);
+                String from = text(map(player.get("player")).get("puuid"));
+                for (Object event : list(player.get("damage_events"))) {
+                    add(totals, from, text(map(map(event).get("player")).get("puuid")), map(event).get("damage"));
+                }
+            }
+        }
+    }
+
+    private static void add(Map<String, Map<String, Integer>> totals, String from, String to, Object damage) {
+        if (from.isBlank() || to.isBlank() || from.equals(to) || !(damage instanceof Number amount)) return;
+        totals.computeIfAbsent(from, key -> new LinkedHashMap<>()).merge(to, amount.intValue(), Integer::sum);
+    }
+
+    private static String text(Object value) { return value == null ? "" : value.toString(); }
 
     private static Map<String, Object> kill(Object value) {
         return pick(map(value), "round", "killer_puuid", "killer_display_name", "victim_puuid", "victim_display_name",

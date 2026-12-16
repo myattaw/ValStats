@@ -22,6 +22,31 @@ class MatchDetailProjectionTest {
         assertEquals("Red", ((Map<?, ?>) ((List<?>) projected.get("rounds")).get(0)).get("winning_team"));
     }
 
+    @Test void sumsV2DamageEventsPerPlayerPair() {
+        var full = RecentMatchMapperTest.fullMatch();
+        full.put("rounds", List.of(
+                Map.of("player_stats", List.of(Map.of("player_puuid", "p1", "damage_events", List.of(
+                        Map.of("receiver_puuid", "p2", "damage", 150), Map.of("receiver_puuid", "p3", "damage", 20))))),
+                Map.of("player_stats", List.of(
+                        Map.of("player_puuid", "p1", "damage_events", List.of(Map.of("receiver_puuid", "p2", "damage", 75))),
+                        Map.of("player_puuid", "p2", "damage_events", List.of(Map.of("receiver_puuid", "p1", "damage", 40)))))));
+        var matrix = MatchDetailProjection.forDisplay(full).get("damage_matrix");
+        assertEquals(List.of(
+                Map.of("from", "p1", "to", "p2", "damage", 225),
+                Map.of("from", "p1", "to", "p3", "damage", 20),
+                Map.of("from", "p2", "to", "p1", "damage", 40)), matrix);
+    }
+
+    @Test void readsV4DamageEventsFromTheOriginalPayload() {
+        Map<String, Object> full = new java.util.HashMap<>(RecentMatchMapperTest.fullMatch());
+        full.put("rounds", List.of(Map.of("winning_team", "Red")));
+        full.put("source_v4", Map.of("rounds", List.of(Map.of("stats", List.of(Map.of(
+                "player", Map.of("puuid", "p1"),
+                "damage_events", List.of(Map.of("player", Map.of("puuid", "p2"), "damage", 99))))))));
+        assertEquals(List.of(Map.of("from", "p1", "to", "p2", "damage", 99)),
+                MatchDetailProjection.withDamageMatrix(full).get("damage_matrix"));
+    }
+
     @Test void preservesNestedKillEventsWhenGlobalKillsAreAbsent() {
         var full = RecentMatchMapperTest.fullMatch();
         var kill = Map.of("killer_puuid", "p1", "victim_puuid", "p2");

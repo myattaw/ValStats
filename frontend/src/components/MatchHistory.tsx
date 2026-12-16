@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronsDown, Clock, CircleHelp, Loader2, MapPin, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown, ChevronsDown, Clock, CircleHelp, Loader2, MapPin, TrendingDown, TrendingUp } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Match } from "./Match/types/matchTypes";
 import {
@@ -82,16 +82,13 @@ function getMatchDay(match: Match) {
     return {key, label};
 }
 
-function isRecentMatch(match: Match) {
-    const raw = Number(match.date_raw);
-    const occurredAt = Number.isFinite(raw) && raw > 0
-        ? (raw > 10_000_000_000 ? raw : raw * 1000)
-        : match.timestamp
-            ? new Date(match.timestamp).getTime()
-            : 0;
-
-    const age = Date.now() - occurredAt;
-    return occurredAt > 0 && age >= 0 && age <= 60 * 60 * 1000;
+/** "Just now" / "23m ago" for matches from the last hour, otherwise null. */
+function recentAgeLabel(match: Match, now: number) {
+    const occurredAt = getMatchDate(match.date_raw, match.timestamp)?.getTime() ?? 0;
+    const age = now - occurredAt;
+    if (!occurredAt || age < 0 || age > 60 * 60 * 1000) return null;
+    const minutes = Math.floor(age / 60_000);
+    return minutes < 1 ? "Just now" : `${minutes}m ago`;
 }
 
 export function MatchHistory({
@@ -130,6 +127,12 @@ export function MatchHistory({
     const [isHistoryBackfilling, setIsHistoryBackfilling] = useState(false);
     const [matches, setMatches] = useState<Match[]>([]);
     const [newMatchIds, setNewMatchIds] = useState<Set<string>>(() => new Set());
+    // Keeps "23m ago" labels current; they fall back to the date after an hour.
+    const [now, setNow] = useState(() => Date.now());
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+        return () => window.clearInterval(timer);
+    }, []);
     const visibleMatchIds = useRef<Set<string>>(new Set());
     const [hoveredMatch, setHoveredMatch] = useState<string | null>(null);
     const [lastKey, setLastKey] = useState<LastKey>(null);
@@ -615,7 +618,7 @@ export function MatchHistory({
 
                             const isExpanded = expandedMatch === match.id;
                             const isNew = newMatchIds.has(match.id);
-                            const isRecent = isRecentMatch(match);
+                            const recentAge = recentAgeLabel(match, now);
                             const lobbyPlacement = getMatchPlacement(match, puuid);
                             const isVictory = match.result === "Victory";
                             const borderColor = isVictory ? "match-victory" : "match-defeat";
@@ -630,7 +633,7 @@ export function MatchHistory({
 
                             return (
                                 <div
-                                    className={`match-day-entry${isNew ? " match-day-entry-arriving" : ""}`}
+                                    className={`match-day-entry${isNew ? " match-day-entry-arriving is-fresh" : ""}`}
                                     key={match.id}
                                     style={isNew ? {animationDelay: `${Math.min(index, 4) * 75}ms`} : undefined}
                                 >
@@ -698,18 +701,6 @@ export function MatchHistory({
                                                                         {lobbyPlacement}
                                                                     </span>
                                                                 )}
-                                                                {(isNew || isRecent) && (
-                                                                    <span
-                                                                        className="match-state-badge"
-                                                                        style={isNew
-                                                                            ? { backgroundColor: "rgba(168, 85, 247, 0.25)", color: "#d8b4fe" }
-                                                                            : { backgroundColor: "rgba(245, 158, 11, 0.25)", color: "#fcd34d" }}
-                                                                        title={isNew ? "Loaded during this refresh" : "Played within the last hour"}
-                                                                    >
-                                                                        {isNew ? <Sparkles /> : <Clock />}
-                                                                        <span>{isNew ? "New" : "Recent"}</span>
-                                                                    </span>
-                                                                )}
                                                             </span>
                                                         </span>
                                                     </div>
@@ -769,9 +760,11 @@ export function MatchHistory({
                                                                     <span className="truncate">{match.server}</span>
                                                                 </div>
                                                             )}
-                                                            <div className="match-server-time-row">
-                                                                <Clock />
-                                                                <time dateTime={match.timestamp}>{formatMatchDate(match.date_raw, match.timestamp)}</time>
+                                                            <div className={`match-server-time-row${recentAge ? " is-live" : ""}`}>
+                                                                {recentAge ? <span className="match-live-dot" aria-hidden="true" /> : <Clock />}
+                                                                <time dateTime={match.timestamp} title={recentAge ? formatMatchDate(match.date_raw, match.timestamp) : undefined}>
+                                                                    {recentAge ?? formatMatchDate(match.date_raw, match.timestamp)}
+                                                                </time>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -837,22 +830,6 @@ export function MatchHistory({
                                                                             {match.rrChange > 0 ? "+" : ""}
                                                                             {match.rrChange}<span className="rr-suffix"> RR</span>
                                                                         </span>
-                                                                    </div>
-                                                                )}
-                                                                {(isNew || isRecent) && (
-                                                                    <div
-                                                                        className="flex shrink-0 items-center gap-1 px-2 py-1 rounded"
-                                                                        style={isNew
-                                                                            ? { backgroundColor: "rgba(168, 85, 247, 0.25)", color: "#d8b4fe" }
-                                                                            : { backgroundColor: "rgba(245, 158, 11, 0.25)", color: "#fcd34d" }}
-                                                                        title={isNew ? "Loaded during this refresh" : "Played within the last hour"}
-                                                                    >
-                                                                        {isNew ? (
-                                                                            <Sparkles className="w-3 h-3" />
-                                                                        ) : (
-                                                                            <Clock className="w-3 h-3" />
-                                                                        )}
-                                                                        <span className="text-xs">{isNew ? "New" : "Recent"}</span>
                                                                     </div>
                                                                 )}
                                                             </div>

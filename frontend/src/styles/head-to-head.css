@@ -1,0 +1,78 @@
+/* ---- Match card: placement badge, fresh arrivals, "played recently" ---- */
+
+/* The placement badge is alone in the agent column now; never squeeze it to "M". */
+.match-agent-badges .match-placement-badge { flex: none; max-width: none; overflow: visible; }
+
+/* Matches that arrived during this visit glow briefly instead of carrying a "New" pill. */
+.match-day-entry.is-fresh .match-card-body::after {
+  content: ""; position: absolute; z-index: 26; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px rgba(110, 231, 183, .55), inset 0 0 22px rgba(110, 231, 183, .16);
+  animation: match-fresh-glow 4.5s ease-out 0.4s both;
+}
+@keyframes match-fresh-glow {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Played within the last hour: relative time with a live dot. */
+.match-server-time-row.is-live { color: #a7f3d0; }
+.match-live-dot {
+  position: relative; width: 7px; height: 7px; flex: 0 0 7px; margin: 0 3px; border-radius: 50%; background: #34d399;
+}
+.match-live-dot::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1px solid rgba(52, 211, 153, .6);
+  animation: match-live-pulse 2s ease-out infinite;
+}
+@keyframes match-live-pulse {
+  from { transform: scale(.6); opacity: 1; }
+  to { transform: scale(1.5); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-day-entry.is-fresh .match-card-body::after { animation-duration: .01s; animation-delay: 4s; }
+  .match-live-dot::after { animation: none; }
+}
+
+/* ---- Performance tab: head to head ---- */
+
+.tab-performance { display: flex; flex-direction: column; }
+.h2h { margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, .015); }
+.h2h > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.h2h > header h4 { margin: 0; color: #6ee7b7; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.h2h > header small { color: var(--muted); font-size: 11px; }
+.h2h-scroll { overflow-x: auto; }
+.h2h-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.h2h-table th { padding: 8px 12px; color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
+.h2h-table td { padding: 7px 12px; border-top: 1px solid rgba(255, 255, 255, .05); color: #d5dce1; }
+.h2h-table .num { width: 76px; text-align: right; }
+.h2h-row { transition: background .15s ease; }
+.h2h-row:hover { background: rgba(255, 255, 255, .03); }
+/* Tint by who won the duel: a subtle bar on the left edge plus colored K/D. */
+.h2h-row td:first-child { box-shadow: inset 3px 0 0 transparent; }
+.h2h-row.is-won td:first-child { box-shadow: inset 3px 0 0 rgba(69, 212, 131, .75); }
+.h2h-row.is-lost td:first-child { box-shadow: inset 3px 0 0 rgba(240, 100, 104, .75); }
+.h2h-row.is-won { background: linear-gradient(90deg, rgba(69, 212, 131, .07), transparent 60%); }
+.h2h-row.is-lost { background: linear-gradient(90deg, rgba(240, 100, 104, .07), transparent 60%); }
+.h2h-row .h2h-kills { color: #4ade80; font-weight: 700; }
+.h2h-row .h2h-deaths { color: #f87171; font-weight: 700; }
+.h2h-player { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.h2h-player img, .h2h-agent-fallback { width: 26px; height: 26px; flex: none; border-radius: 5px; background: rgba(0, 0, 0, .3); object-fit: cover; }
+.h2h-agent-fallback { display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+.h2h-player a { overflow: hidden; color: #e6ebee; font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.h2h-player a:hover { color: #fff; text-decoration: underline; }
+.h2h-player a i { margin-left: 3px; color: var(--muted); font-style: normal; font-weight: 500; }
+.h2h-bar-cell { width: 120px; }
+.h2h-bar { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(240, 100, 104, .55); }
+.h2h-bar i { display: block; height: 100%; background: #34d399; }
+.h2h-group th { padding-top: 12px; border-top: 1px solid var(--line); }
+.h2h-row.is-friendly .h2h-kills, .h2h-row.is-friendly .h2h-deaths { color: #d5dce1; font-weight: 500; }
+.h2h-row.is-friendly { color: #b7c0c7; }
+.h2h-note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+
+@media (max-width: 767px) {
+  .h2h { margin: 0 8px 8px; }
+  .h2h > header { flex-direction: column; gap: 3px; }
+  .h2h-table { min-width: 0; }
+  .h2h-table th, .h2h-table td { padding: 7px 8px; }
+  .h2h-table .num { width: 52px; }
+  .h2h-bar-cell { display: none; }
+}

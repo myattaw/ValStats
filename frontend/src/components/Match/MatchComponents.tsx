@@ -310,9 +310,9 @@ const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; view
         </li>;
     };
 
-    return <section className="compact-team-table h2h" aria-label="Head to head">
+    return <section className="compact-team-table h2h" aria-label="Duels">
         <h4>
-            <span>Head to head</span>
+            <span>Duels</span>
             {hasDamage && <small className="h2h-legend" aria-hidden="true"><span><i className="dealt"/>Dealt</span><span><i className="received"/>Received</span></small>}
         </h4>
         <div className="h2h-columns" aria-hidden="true"><span>{freeForAll ? 'Player' : 'Opponent'}</span><span>K – D</span><span>Damage</span></div>
@@ -652,6 +652,7 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
         </div>}
 
         {activeTab === 'performance' && (viewer ? <div className="tab-performance">
+            <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>
             <section className="compact-team-table perf-summary" aria-label="Your game">
                 <h4><span>Your game</span><small>{viewer.agent} · {roundsPlayed} rounds</small></h4>
                 <dl className="perf-stats">
@@ -667,7 +668,6 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
                     ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
                 </dl>
             </section>
-            <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>
         </div> : <p className="empty-details">Performance data unavailable.</p>)}
     </div>;
 };

@@ -34,7 +34,7 @@
 
 /* ---- Performance tab: two panels side by side, styled like the scoreboard's team tables ---- */
 
-.tab-performance { display: grid; grid-template-columns: minmax(230px, .72fr) minmax(0, 1.6fr); gap: 16px; padding: 14px; align-items: start; }
+.tab-performance { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(230px, .72fr); gap: 16px; padding: 14px; align-items: start; }
 .tab-performance > :only-child { grid-column: 1 / -1; }
 .tab-performance > .compact-team-table { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, .012); }
 .tab-performance { align-items: stretch; }

@@ -1,0 +1,50 @@
+/*
+ * Round timeline kill feed. Rows read like the in-game feed: killer, weapon,
+ * victim, mirrored around a fixed-width weapon slot. Team is shown by a
+ * ring on the agent icon (the same green/red rings as the map), so names
+ * stay neutral instead of the whole list being green and red text.
+ */
+
+.tab-round-events .kill-feed { gap: 0; background: transparent; }
+.tab-round-events .kill-feed .kill-event {
+  min-height: 38px;
+  grid-template-columns: 34px minmax(0, 1fr) 84px minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, .04);
+  background: transparent;
+  color: #dfe5e8;
+  font-size: 11px;
+  text-align: left;
+}
+.tab-round-events .kill-feed .kill-event:nth-child(even) { background: transparent; }
+.tab-round-events .kill-feed .kill-event:hover { background: rgba(255, 255, 255, .025); }
+.tab-round-events .kill-feed .kill-event > time { color: #6f7c86; font-size: 10px; font-variant-numeric: tabular-nums; }
+
+/* Players */
+.tab-round-events .kill-event .event-player { min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; text-align: left; }
+.tab-round-events .kill-event .event-player:not(.is-victim) { justify-content: flex-end; }
+.tab-round-events .kill-event .event-player > img,
+.tab-round-events .kill-event .event-agent-fallback {
+  width: 22px; height: 22px; max-width: none; max-height: none; flex: 0 0 22px;
+  border-radius: 50%; background: #111b23; object-fit: cover;
+  box-shadow: 0 0 0 1.5px var(--event-ring, rgba(255, 255, 255, .2));
+}
+.tab-round-events .kill-event .event-player.teammate { --event-ring: rgba(69, 212, 131, .85); }
+.tab-round-events .kill-event .event-player.enemy { --event-ring: rgba(240, 100, 104, .85); }
+.tab-round-events .kill-event .event-player > i { min-width: 0; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.tab-round-events .kill-event .event-player .event-name { color: #e6ebee; font-weight: 600; }
+.tab-round-events .kill-event .event-player em { margin-left: 1px; color: #66737d; font-style: normal; font-size: 10px; }
+.tab-round-events .kill-event .event-player.is-victim .event-name { color: #a9b3ba; font-weight: 500; }
+
+/* Weapon slot: same box for every weapon, ability, and headshot marker. */
+.tab-round-events .kill-event .event-weapon { position: relative; height: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #7d8a94; }
+.tab-round-events .kill-event .event-weapon img { width: auto; max-width: 44px; height: 14px; max-height: 15px; object-fit: contain; opacity: .9; }
+.tab-round-events .kill-event .event-weapon .event-ability { width: 14px; height: 14px; color: #8a97a1; }
+.tab-round-events .kill-event .event-weapon b { position: absolute; right: 0; top: 50%; transform: translateY(-50%); padding: 1px 4px; border-radius: 3px; background: rgba(245, 199, 106, .13); color: #f2c86e; font-size: 8px; font-weight: 750; letter-spacing: .04em; line-height: 1.3; }
+
+@media (max-width: 767px) {
+  .tab-round-events .kill-feed .kill-event { grid-template-columns: 30px minmax(0, 1fr) 56px minmax(0, 1fr); gap: 6px; padding: 0 10px; }
+  .tab-round-events .kill-event .event-player em { display: none; }
+  .tab-round-events .kill-event .event-weapon img { max-width: 44px; height: 13px; }
+}

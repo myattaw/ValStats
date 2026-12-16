@@ -158,15 +158,18 @@ export const normalizeMatchDetails = (matchData: any): MatchDetails => {
     }));
 
     const playerNames = new Map(players.map((p: any) => [p.puuid, `${p.name}${p.tag ? `#${p.tag}` : ""}`]));
+    // The backend can send a missing value as the text "null" (and build an icon URL around it).
+    const present = (value: unknown) => typeof value === "string" && value.trim() !== "" && value !== "null" ? value : undefined;
     const normalizeKill = (kill: any, fallbackKillerPuuid?: string) => {
         const killerPuuid = kill.killer_puuid || fallbackKillerPuuid;
+        const weaponIcon = present(kill.damage_weapon_assets?.killfeed_icon);
         return {
             killerPuuid,
             killerName: kill.killer_display_name || playerNames.get(killerPuuid) || "Unknown",
             victimPuuid: kill.victim_puuid,
             victimName: kill.victim_display_name || playerNames.get(kill.victim_puuid) || "Unknown",
-            weaponName: kill.damage_weapon_name || kill.damage_weapon_assets?.display_name || "Weapon",
-            weaponIcon: kill.damage_weapon_assets?.killfeed_icon,
+            weaponName: present(kill.damage_weapon_name) || present(kill.damage_weapon_assets?.display_name) || "Ability",
+            weaponIcon: weaponIcon && !weaponIcon.includes("/null/") ? weaponIcon : undefined,
             headshot: kill.finishing_damage?.damage_type === "Headshot" || kill.is_headshot === true,
             time: Number(kill.kill_time_in_round) || 0,
             playerLocations: (kill.player_locations_on_kill || kill.player_locations || []).map((entry: any) => ({

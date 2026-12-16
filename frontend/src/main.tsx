@@ -10,6 +10,7 @@ import "./styles/insights.css";
 import "./styles/compact-header.css";
 import "./styles/head-to-head.css";
 import "./styles/flatten.css";
+import "./styles/kill-feed.css";
 
 installApiRetry();
 

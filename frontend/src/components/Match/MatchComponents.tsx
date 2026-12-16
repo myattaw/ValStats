@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type UIEvent as ReactUIEvent} from "react";
-import {ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crosshair, Crown, Map as MapIcon, RotateCcw, Users, ZoomIn, ZoomOut} from "lucide-react";
+import {ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Crosshair, Crown, Map as MapIcon, RotateCcw, Users, Zap, ZoomIn, ZoomOut} from "lucide-react";
 import {Skeleton} from "../ui/skeleton";
 import {EventLocation, MatchDetails, MatchRound, PlayerStats, RoundKill} from './types/matchTypes';
 import {playerUuidPath} from '../../lib/player';
@@ -325,6 +325,28 @@ const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; view
     </section>;
 };
 
+/** A kill-feed player: agent icon ringed in their team colour, neutral name, muted tag. */
+const FeedPlayer = ({player, name, relation, victim = false}: { player?: PlayerStats; name: string; relation: string; victim?: boolean }) => {
+    const hash = name.lastIndexOf('#');
+    const base = hash > 0 ? name.slice(0, hash) : name;
+    const tag = hash > 0 ? name.slice(hash + 1) : '';
+    return <span className={`event-player ${relation}${victim ? ' is-victim' : ''}`} title={name}>
+        {player?.agentIcon ? <img src={player.agentIcon} alt=""/> : <span className="event-agent-fallback" aria-hidden="true"/>}
+        <i><span className="event-name">{base}</span>{tag && <em>#{tag}</em>}</i>
+    </span>;
+};
+
+/** The weapon slot: every icon fits the same box; abilities and failed images get a neutral icon. */
+const FeedWeapon = ({kill}: { kill: RoundKill }) => {
+    const [failed, setFailed] = useState(false);
+    return <span className={`event-weapon${kill.headshot ? ' headshot' : ''}`} title={kill.headshot ? `${kill.weaponName} · Headshot` : kill.weaponName}>
+        {kill.weaponIcon && !failed
+            ? <img src={kill.weaponIcon} alt={kill.weaponName} onError={() => setFailed(true)}/>
+            : <Zap className="event-ability" aria-label={kill.weaponName}/>}
+        {kill.headshot && <b aria-label="Headshot">HS</b>}
+    </span>;
+};
+
 const formatRoundTime = (milliseconds: number) => {
     const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000));
     return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, "0")}`;
@@ -644,7 +666,7 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
             {round ? <div className="tab-round-analysis">
                 <section className="tab-round-events">
                     <header><span className="round-title">Round {round.number}</span><div><strong className={isOwnTeamWin(round.winningTeam) ? 'ally-result' : 'enemy-result'}>{isOwnTeamWin(round.winningTeam) ? 'Your Team Won' : 'Enemy Team Won'}</strong><small>{round.endType.replaceAll('_', ' ')}</small></div><span>{round.kills.length} Kills</span></header>
-                    <div ref={eventFeedRef} className={`kill-feed ${eventFeedOverflow ? 'has-overflow' : ''}`} onScroll={updateEventOverflow} onPointerDown={(event) => beginScrollDrag(event, 'y')} onPointerMove={moveScrollDrag} onPointerUp={endScrollDrag} onPointerCancel={endScrollDrag}>{round.kills.length ? round.kills.map((kill, index) => { const killer = eventPlayer(kill.killerPuuid); const victim = eventPlayer(kill.victimPuuid); return <button className={`kill-event ${activeEventIndex === index ? 'selected' : ''}`} aria-pressed={selectedEvent === index} key={`${round.number}-${index}`} onMouseEnter={() => setHoveredEvent(index)} onMouseLeave={() => setHoveredEvent(null)} onClick={() => { if (!consumeDrag()) setSelectedEvent((current) => current === index ? null : index); }}><time>{formatRoundTime(kill.time)}</time><span className={`event-player ${relationshipClass(kill.killerPuuid)}`}>{killer?.agentIcon && <img src={killer.agentIcon} alt=""/>}<i>{kill.killerName}</i></span><span className={kill.headshot ? 'headshot' : ''}>{kill.weaponIcon ? <img src={kill.weaponIcon} alt={kill.weaponName}/> : <Crosshair/>}{kill.headshot && <b>HS</b>}</span><span className={`event-player ${relationshipClass(kill.victimPuuid)}`}>{victim?.agentIcon && <img src={victim.agentIcon} alt=""/>}<i>{kill.victimName}</i></span></button>; }) : <p className="empty-round">No kill events recorded for this round.</p>}</div>
+                    <div ref={eventFeedRef} className={`kill-feed ${eventFeedOverflow ? 'has-overflow' : ''}`} onScroll={updateEventOverflow} onPointerDown={(event) => beginScrollDrag(event, 'y')} onPointerMove={moveScrollDrag} onPointerUp={endScrollDrag} onPointerCancel={endScrollDrag}>{round.kills.length ? round.kills.map((kill, index) => { const killer = eventPlayer(kill.killerPuuid); const victim = eventPlayer(kill.victimPuuid); return <button className={`kill-event ${activeEventIndex === index ? 'selected' : ''}`} aria-pressed={selectedEvent === index} key={`${round.number}-${index}`} onMouseEnter={() => setHoveredEvent(index)} onMouseLeave={() => setHoveredEvent(null)} onClick={() => { if (!consumeDrag()) setSelectedEvent((current) => current === index ? null : index); }}><time>{formatRoundTime(kill.time)}</time><FeedPlayer player={killer} name={kill.killerName} relation={relationshipClass(kill.killerPuuid)}/><FeedWeapon kill={kill}/><FeedPlayer player={victim} name={kill.victimName} relation={relationshipClass(kill.victimPuuid)} victim/></button>; }) : <p className="empty-round">No kill events recorded for this round.</p>}</div>
                     {eventFeedHasMore && <div className="event-scroll-hint" aria-hidden="true"><span>Scroll or drag for more events</span><ChevronDown/></div>}
                 </section>
                 <aside className="tab-round-map" aria-label={`Round ${round.number} minimap`}><header><strong>Round {round.number} Map View</strong><small>{activeEventIndex === null || !mapEvent ? 'Round positions' : formatRoundTime(mapEvent.time)}</small></header><div className="round-map-body"><div className="round-map-stage"><TacticalMap mapId={mapId} event={mapEvent} players={details.players} ownTeam={ownTeamName} emphasizeEvent={activeEventIndex !== null}/></div><div className="round-map-legend"><span className="ally">● <i>Your Team</i></span><span className="enemy">● <i>Enemy Team</i></span><span>× <i>Kill</i></span></div></div></aside>

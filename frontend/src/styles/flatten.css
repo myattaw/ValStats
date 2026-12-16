@@ -1,0 +1,45 @@
+/*
+ * Fewer boxes inside boxes. Top-level panels (profile, rank rating,
+ * insights) and match cards stay as cards; anything inside them is split
+ * by hairlines instead of nesting another bordered card, the way the
+ * round timeline already works.
+ */
+
+/* ---- Match history: no outer card; the match cards are the boxes ---- */
+.match-history-panel { overflow: visible; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.match-history-panel .match-history-heading { min-height: 0; padding: 2px 2px 12px; border-bottom: 0; }
+.match-history-panel .match-history-content { padding: 0; }
+
+/* ---- Expanded match: Scoreboard and Performance split by a divider, not two cards ---- */
+.tab-scoreboard, .tab-performance { gap: 0; padding: 0; }
+.tab-scoreboard > .compact-team-table,
+.tab-performance > .compact-team-table { border: 0; border-radius: 0; background: transparent; }
+.tab-scoreboard > .compact-team-table + .compact-team-table,
+.tab-performance > .compact-team-table + .compact-team-table { border-left: 1px solid var(--line); }
+.tab-scoreboard .compact-team-table > h4,
+.tab-performance .compact-team-table > h4 { padding-inline: 14px; }
+.tab-performance .h2h-columns, .tab-performance .h2h-row { padding-inline: 14px; }
+
+/* Stacked layouts: the divider moves to the top. */
+@media (max-width: 1023px) {
+  .tab-performance > .compact-team-table + .compact-team-table { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 899px) {
+  .tab-scoreboard > .compact-team-table + .compact-team-table { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 767px) {
+  .tab-scoreboard .compact-team-table > h4,
+  .tab-performance .compact-team-table > h4,
+  .tab-performance .h2h-columns, .tab-performance .h2h-row { padding-inline: 10px; }
+}
+
+/* ---- Insights: underline tabs like the match tabs, not a pill box in the card ---- */
+.insight-tabs-row { padding: 0 14px; border-bottom: 1px solid var(--line); }
+.insight-tabs-row .insight-tabs { gap: 18px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.insight-tabs-row .insight-tab { position: relative; flex: 0 0 auto; padding: 11px 0; border-radius: 0; background: transparent; box-shadow: none; }
+.insight-tabs-row .insight-tab:hover { background: transparent; color: #fff; }
+.insight-tabs-row .insight-tab.active { background: transparent; box-shadow: none; color: var(--accent); }
+.insight-tabs-row .insight-tab.active::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--accent); }
+.insight-tabs-row .insight-tab-count { background: rgba(255, 255, 255, .05); }
+.insight-more { margin-top: 4px; padding: 10px 9px 2px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.insight-more:hover { border-color: var(--line); color: var(--accent); }

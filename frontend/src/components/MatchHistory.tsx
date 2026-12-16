@@ -102,7 +102,8 @@ export function MatchHistory({
                                  selectedAct,
                                  selectedMode,
                                  onRefreshingChange,
-                                 onRefreshComplete
+                                 onRefreshComplete,
+                                 onMatchesChanged
                              }: {
     puuid?: string | null;
     region: string;
@@ -112,6 +113,8 @@ export function MatchHistory({
     selectedMode: string;
     onRefreshingChange?: (refreshing: boolean) => void;
     onRefreshComplete?: () => void;
+    /** Called when matches are added to an already-loaded list (e.g. while syncing). */
+    onMatchesChanged?: () => void;
 }) {
     const historyReload = useRef<(() => Promise<void>) | null>(null);
     const historyProgress = useRef('');
@@ -151,6 +154,24 @@ export function MatchHistory({
             console.error("Failed to check match-history backfill", error);
         }
     }, [region, playerName, playerTag]);
+
+    // Tell the parent when synced matches land, so panels built from the same
+    // data (rank graph, insights) can refetch without waiting for the whole sync.
+    // The first list for a player/act/mode is skipped: those panels load it themselves.
+    const matchSignature = `${matches.length}:${matches[0]?.id ?? ''}`;
+    const firstSignature = useRef<string | null>(null);
+    useEffect(() => {
+        firstSignature.current = null;
+    }, [region, playerName, playerTag, selectedAct, selectedMode]);
+    useEffect(() => {
+        if (!matches.length) return;
+        if (firstSignature.current === null) {
+            firstSignature.current = matchSignature;
+            return;
+        }
+        if (matchSignature !== firstSignature.current) onMatchesChanged?.();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [matchSignature]);
 
     useEffect(() => {
         onRefreshingChange?.(isBackgroundRefreshing || isHistoryBackfilling);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { ActSelector } from './components/ActSelector';
 import { GameModeSelector } from './components/GameModeSelector';
@@ -39,6 +39,15 @@ export default function App() {
     refreshPlayerData();
     setNameHistoryRefreshVersion((value) => value + 1);
   }, [refreshPlayerData]);
+  // Synced matches arrive in bursts; refetch the side panels once the burst settles.
+  const [matchesVersion, setMatchesVersion] = useState(0);
+  const matchesChangedTimer = useRef<number | undefined>(undefined);
+  const handleMatchesChanged = useCallback(() => {
+    window.clearTimeout(matchesChangedTimer.current);
+    matchesChangedTimer.current = window.setTimeout(() => setMatchesVersion((value) => value + 1), 1500);
+  }, []);
+  useEffect(() => () => window.clearTimeout(matchesChangedTimer.current), []);
+  const sidePanelRefreshKey = nameHistoryRefreshVersion + matchesVersion;
 
   useEffect(() => {
     const syncFromHistory = () => setPlayer(parsePlayerFromUrl());
@@ -99,11 +108,11 @@ export default function App() {
             {region && activePlayer?.name && activePlayer.tag && actReady && (
               <div className="dashboard-split">
                 <aside className="dashboard-aside" aria-label="Rank and insights">
-                  <RankHistory region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} refreshKey={nameHistoryRefreshVersion} />
-                  <PlayerInsights region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} mode={mode.id} refreshKey={nameHistoryRefreshVersion} onOpenPlayer={openPlayerByPuuid} />
+                  <RankHistory region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} refreshKey={sidePanelRefreshKey} />
+                  <PlayerInsights region={region} name={activePlayer.name} tag={activePlayer.tag} actId={act.id} mode={mode.id} refreshKey={sidePanelRefreshKey} onOpenPlayer={openPlayerByPuuid} />
                 </aside>
                 <div className="dashboard-main">
-                  <MatchHistory puuid={profile?.puuid ?? player.puuid} region={region} playerName={activePlayer.name} playerTag={activePlayer.tag} selectedAct={act.id} selectedMode={mode.id} onRefreshingChange={setMatchesRefreshing} onRefreshComplete={handleMatchRefreshComplete} />
+                  <MatchHistory puuid={profile?.puuid ?? player.puuid} region={region} playerName={activePlayer.name} playerTag={activePlayer.tag} selectedAct={act.id} selectedMode={mode.id} onRefreshingChange={setMatchesRefreshing} onRefreshComplete={handleMatchRefreshComplete} onMatchesChanged={handleMatchesChanged} />
                 </div>
               </div>
             )}

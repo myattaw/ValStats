@@ -1,4 +1,4 @@
-import type { Match, MatchDetails } from "../types/matchTypes";
+import type { Match, MatchDetails, PlayerStats } from "../types/matchTypes";
 
 /**
  * In development Vite proxies this path to Micronaut. In production, either
@@ -268,4 +268,45 @@ export function getMatchPlacement(match: Match, viewerPuuid?: string | null): st
     const freeForAll = isFreeForAll(match.details?.players ?? match.players, match.mode);
     return saved ? saved.matchMvp ? 'MVP' : saved.teamMvp && !freeForAll ? 'TEAM MVP' : getOrdinal(saved.position)
         : getLobbyPlacement(match.players, viewerPuuid, freeForAll);
+}
+
+/**
+ * What the round-by-round kill feed says about the viewer that the match
+ * header doesn't: opening duels, multi-kills, survival, clutches, kill share.
+ */
+export function roundImpact(details: MatchDetails, viewer: PlayerStats, freeForAll: boolean) {
+    const team = viewer.team?.toLowerCase();
+    const teamOf = new Map(details.players.map((player) => [player.puuid, player.team?.toLowerCase()]));
+    const multi: Record<number, number> = {2: 0, 3: 0, 4: 0, 5: 0};
+    const clutches: number[] = [];
+    let firstKills = 0, firstDeaths = 0, survived = 0, teamKills = 0;
+    for (const round of details.rounds) {
+        const kills = round.kills;
+        // A self-kill (e.g. your own ability) counts as a death, never as one of your kills.
+        const isOwnKill = (kill?: { killerPuuid?: string; victimPuuid?: string }) => kill?.killerPuuid === viewer.puuid && kill.victimPuuid !== viewer.puuid;
+        if (isOwnKill(kills[0])) firstKills++;
+        if (kills[0]?.victimPuuid === viewer.puuid) firstDeaths++;
+        const own = kills.filter(isOwnKill).length;
+        if (own >= 2) multi[Math.min(own, 5)]++;
+        const died = kills.some((kill) => kill.victimPuuid === viewer.puuid);
+        if (!died) survived++;
+        if (freeForAll) continue;
+        teamKills += kills.filter((kill) => teamOf.get(kill.killerPuuid ?? '') === team && teamOf.get(kill.victimPuuid ?? '') !== team).length;
+        // Clutch: at some point you were your team's last player alive, you survived, and your team won.
+        const allies = new Set(details.players.filter((player) => player.team?.toLowerCase() === team).map((player) => player.puuid));
+        const enemies = new Set(details.players.filter((player) => player.team?.toLowerCase() !== team).map((player) => player.puuid));
+        let clutchAgainst = 0;
+        for (const kill of kills) {
+            allies.delete(kill.victimPuuid ?? '');
+            enemies.delete(kill.victimPuuid ?? '');
+            if (!clutchAgainst && allies.size === 1 && allies.has(viewer.puuid) && enemies.size > 0) clutchAgainst = enemies.size;
+        }
+        if (clutchAgainst && !died && round.winningTeam.toLowerCase() === team) clutches.push(clutchAgainst);
+    }
+    const taken = details.damage.filter((row) => row.to === viewer.puuid).reduce((sum, row) => sum + row.damage, 0);
+    return {
+        firstKills, firstDeaths, multi, survived, clutches, taken,
+        multiTotal: multi[2] + multi[3] + multi[4] + multi[5],
+        killShare: !freeForAll && teamKills ? Math.round((viewer.kills / teamKills) * 100) : null,
+    };
 }

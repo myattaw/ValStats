@@ -3,7 +3,7 @@ import {ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Cro
 import {Skeleton} from "../ui/skeleton";
 import {EventLocation, MatchDetails, MatchRound, PlayerStats, RoundKill} from './types/matchTypes';
 import {playerUuidPath} from '../../lib/player';
-import {isFreeForAll} from './utils/matchUtils';
+import {isFreeForAll, roundImpact} from './utils/matchUtils';
 
 const TIER_SET = "03621f52-342b-cf4e-4f86-9350a49c6d04";
 const PARTY_COLORS = ['#d3a35f', '#70a0bd', '#aa7f9e', '#72a087', '#bf7770'];
@@ -325,12 +325,42 @@ const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; view
     </section>;
 };
 
+const RoundImpact = ({details, viewer, freeForAll, roundsPlayed}: { details: MatchDetails; viewer: PlayerStats; freeForAll: boolean; roundsPlayed: number }) => {
+    const impact = roundImpact(details, viewer, freeForAll);
+    const rounds = details.rounds.length || roundsPlayed;
+    const multiParts = ([[5, 'Ace'], [4, '4K'], [3, '3K'], [2, '2K']] as const)
+        .filter(([count]) => impact.multi[count]).map(([count, label]) => `${label} ×${impact.multi[count]}`);
+    const tiles: { label: string; value: string | number; sub?: string; tone?: 'good' | 'bad' }[] = [
+        {label: 'K/D', value: viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2),
+            sub: impact.killShare !== null ? `${impact.killShare}% of team kills` : undefined,
+            tone: viewer.kills >= viewer.deaths ? 'good' : 'bad'},
+        {label: 'Damage', value: viewer.damage_made.toLocaleString(),
+            sub: details.damage.length ? `${impact.taken.toLocaleString()} taken` : undefined},
+        {label: 'Opening duels', value: `${impact.firstKills} – ${impact.firstDeaths}`, sub: 'first kills – deaths',
+            tone: impact.firstKills > impact.firstDeaths ? 'good' : impact.firstKills < impact.firstDeaths ? 'bad' : undefined},
+        {label: 'Multi-kills', value: impact.multiTotal, sub: multiParts.length ? multiParts.slice(0, 2).join(' · ') : 'none this match'},
+        {label: 'Survived', value: `${impact.survived}/${rounds}`, sub: rounds ? `${Math.round((impact.survived / rounds) * 100)}% of rounds` : undefined},
+        {label: 'Clutches', value: freeForAll ? '—' : impact.clutches.length,
+            sub: freeForAll ? undefined : impact.clutches.length ? impact.clutches.map((count) => `1v${count}`).join(', ') : 'none won'},
+    ];
+    return <section className="compact-team-table perf-summary" aria-label="Round impact">
+        <h4><span>Round impact</span><small>{viewer.agent} · {rounds} rounds</small></h4>
+        <dl className="perf-stats">
+            {tiles.map((tile) => <div key={tile.label}>
+                <dt>{tile.label}</dt>
+                <dd className={tile.tone ? `is-${tile.tone}` : undefined}>{tile.value}</dd>
+                {tile.sub && <small>{tile.sub}</small>}
+            </div>)}
+        </dl>
+    </section>;
+};
+
 /** A kill-feed player: agent icon ringed in their team colour, neutral name, muted tag. */
-const FeedPlayer = ({player, name, relation, victim = false}: { player?: PlayerStats; name: string; relation: string; victim?: boolean }) => {
+const FeedPlayer = ({player, name, relation, victim = false, isViewer = false}: { player?: PlayerStats; name: string; relation: string; victim?: boolean; isViewer?: boolean }) => {
     const hash = name.lastIndexOf('#');
     const base = hash > 0 ? name.slice(0, hash) : name;
     const tag = hash > 0 ? name.slice(hash + 1) : '';
-    return <span className={`event-player ${relation}${victim ? ' is-victim' : ''}`} title={name}>
+    return <span className={`event-player ${relation}${victim ? ' is-victim' : ''}${isViewer ? ' is-viewer' : ''}`} title={name}>
         {player?.agentIcon ? <img src={player.agentIcon} alt=""/> : <span className="event-agent-fallback" aria-hidden="true"/>}
         <i><span className="event-name">{base}</span>{tag && <em>#{tag}</em>}</i>
     </span>;
@@ -666,7 +696,7 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
             {round ? <div className="tab-round-analysis">
                 <section className="tab-round-events">
                     <header><span className="round-title">Round {round.number}</span><div><strong className={isOwnTeamWin(round.winningTeam) ? 'ally-result' : 'enemy-result'}>{isOwnTeamWin(round.winningTeam) ? 'Your Team Won' : 'Enemy Team Won'}</strong><small>{round.endType.replaceAll('_', ' ')}</small></div><span>{round.kills.length} Kills</span></header>
-                    <div ref={eventFeedRef} className={`kill-feed ${eventFeedOverflow ? 'has-overflow' : ''}`} onScroll={updateEventOverflow} onPointerDown={(event) => beginScrollDrag(event, 'y')} onPointerMove={moveScrollDrag} onPointerUp={endScrollDrag} onPointerCancel={endScrollDrag}>{round.kills.length ? round.kills.map((kill, index) => { const killer = eventPlayer(kill.killerPuuid); const victim = eventPlayer(kill.victimPuuid); return <button className={`kill-event ${activeEventIndex === index ? 'selected' : ''}`} aria-pressed={selectedEvent === index} key={`${round.number}-${index}`} onMouseEnter={() => setHoveredEvent(index)} onMouseLeave={() => setHoveredEvent(null)} onClick={() => { if (!consumeDrag()) setSelectedEvent((current) => current === index ? null : index); }}><time>{formatRoundTime(kill.time)}</time><FeedPlayer player={killer} name={kill.killerName} relation={relationshipClass(kill.killerPuuid)}/><FeedWeapon kill={kill}/><FeedPlayer player={victim} name={kill.victimName} relation={relationshipClass(kill.victimPuuid)} victim/></button>; }) : <p className="empty-round">No kill events recorded for this round.</p>}</div>
+                    <div ref={eventFeedRef} className={`kill-feed ${eventFeedOverflow ? 'has-overflow' : ''}`} onScroll={updateEventOverflow} onPointerDown={(event) => beginScrollDrag(event, 'y')} onPointerMove={moveScrollDrag} onPointerUp={endScrollDrag} onPointerCancel={endScrollDrag}>{round.kills.length ? round.kills.map((kill, index) => { const killer = eventPlayer(kill.killerPuuid); const victim = eventPlayer(kill.victimPuuid); return <button className={`kill-event ${activeEventIndex === index ? 'selected' : ''}`} aria-pressed={selectedEvent === index} key={`${round.number}-${index}`} onMouseEnter={() => setHoveredEvent(index)} onMouseLeave={() => setHoveredEvent(null)} onClick={() => { if (!consumeDrag()) setSelectedEvent((current) => current === index ? null : index); }}><time>{formatRoundTime(kill.time)}</time><FeedPlayer player={killer} name={kill.killerName} relation={relationshipClass(kill.killerPuuid)} isViewer={kill.killerPuuid === viewerPuuid}/><FeedWeapon kill={kill}/><FeedPlayer player={victim} name={kill.victimName} relation={relationshipClass(kill.victimPuuid)} victim isViewer={kill.victimPuuid === viewerPuuid}/></button>; }) : <p className="empty-round">No kill events recorded for this round.</p>}</div>
                     {eventFeedHasMore && <div className="event-scroll-hint" aria-hidden="true"><span>Scroll or drag for more events</span><ChevronDown/></div>}
                 </section>
                 <aside className="tab-round-map" aria-label={`Round ${round.number} minimap`}><header><strong>Round {round.number} Map View</strong><small>{activeEventIndex === null || !mapEvent ? 'Round positions' : formatRoundTime(mapEvent.time)}</small></header><div className="round-map-body"><div className="round-map-stage"><TacticalMap mapId={mapId} event={mapEvent} players={details.players} ownTeam={ownTeamName} emphasizeEvent={activeEventIndex !== null}/></div><div className="round-map-legend"><span className="ally">● <i>Your Team</i></span><span className="enemy">● <i>Enemy Team</i></span><span>× <i>Kill</i></span></div></div></aside>
@@ -675,21 +705,7 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
 
         {activeTab === 'performance' && (viewer ? <div className="tab-performance">
             <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>
-            <section className="compact-team-table perf-summary" aria-label="Your game">
-                <h4><span>Your game</span><small>{viewer.agent} · {roundsPlayed} rounds</small></h4>
-                <dl className="perf-stats">
-                    {[
-                        ['Kills', viewer.kills],
-                        ['Deaths', viewer.deaths],
-                        ['Assists', viewer.assists],
-                        ['K/D', viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2)],
-                        ['ACS', roundsPlayed ? Math.round(viewer.score / roundsPlayed) : 0],
-                        ['ADR', roundsPlayed ? Math.round(viewer.damage_made / roundsPlayed) : 0],
-                        ['Headshot %', getHeadshotPercentage(viewer)],
-                        ['Damage', viewer.damage_made.toLocaleString()],
-                    ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-                </dl>
-            </section>
+            <RoundImpact details={details} viewer={viewer} freeForAll={freeForAll} roundsPlayed={roundsPlayed}/>
         </div> : <p className="empty-details">Performance data unavailable.</p>)}
     </div>;
 };

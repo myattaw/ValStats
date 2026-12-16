@@ -23,7 +23,6 @@
 
 /* Players */
 .tab-round-events .kill-event .event-player { min-width: 0; display: flex; align-items: center; gap: 8px; color: inherit; text-align: left; }
-.tab-round-events .kill-event .event-player:not(.is-victim) { justify-content: flex-end; }
 .tab-round-events .kill-event .event-player > img,
 .tab-round-events .kill-event .event-agent-fallback {
   width: 22px; height: 22px; max-width: none; max-height: none; flex: 0 0 22px;
@@ -36,6 +35,8 @@
 .tab-round-events .kill-event .event-player .event-name { color: #e6ebee; font-weight: 600; }
 .tab-round-events .kill-event .event-player em { margin-left: 1px; color: #66737d; font-style: normal; font-size: 10px; }
 .tab-round-events .kill-event .event-player.is-victim .event-name { color: #a9b3ba; font-weight: 500; }
+/* You, wherever you appear in the feed. */
+.tab-round-events .kill-event .event-player.is-viewer .event-name { color: var(--accent, #66d6ab); font-weight: 700; }
 
 /* Weapon slot: same box for every weapon, ability, and headshot marker. */
 .tab-round-events .kill-event .event-weapon { position: relative; height: 20px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #7d8a94; }

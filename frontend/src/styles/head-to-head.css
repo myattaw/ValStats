@@ -119,3 +119,21 @@
   .h2h-num:first-child { color: #6ee7b7; }
   .h2h-num:last-child { color: #f9a3a6; text-align: right; }
 }
+
+/* ---- Round impact tiles + tighter Duels columns ---- */
+.perf-stats > div { gap: 3px; }
+.perf-stats dd.is-good { color: #4ade80; }
+.perf-stats dd.is-bad { color: #f87171; }
+.perf-stats small { overflow: hidden; color: #6f7c86; font-size: 9.5px; text-overflow: ellipsis; white-space: nowrap; }
+.h2h-columns, .h2h-row { grid-template-columns: minmax(130px, .9fr) 60px minmax(200px, 1.5fr); }
+.h2h-half { background: rgba(255, 255, 255, .022); }
+@media (max-width: 1023px) {
+  .perf-stats { grid-template-columns: repeat(3, 1fr); }
+  .perf-stats > div:not(:nth-child(4n)) { border-right: 0; }
+  .perf-stats > div:not(:nth-child(3n)) { border-right: 1px solid rgba(255, 255, 255, .045); }
+  .perf-stats > div:nth-last-child(-n + 4) { border-bottom: 1px solid rgba(255, 255, 255, .045); }
+  .perf-stats > div:nth-last-child(-n + 3) { border-bottom: 0; }
+}
+@media (max-width: 767px) {
+  .h2h-columns, .h2h-row { grid-template-columns: minmax(0, 1fr) 56px 92px; }
+}

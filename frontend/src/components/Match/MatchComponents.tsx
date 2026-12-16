@@ -310,11 +310,11 @@ const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; view
         </li>;
     };
 
-    return <section className="h2h" aria-label="Head to head">
-        <div className="h2h-head">
-            <span className="h2h-title">Head to head</span>
-            {hasDamage && <span className="h2h-legend" aria-hidden="true"><span><i className="dealt"/>Damage dealt</span><span><i className="received"/>Received</span></span>}
-        </div>
+    return <section className="compact-team-table h2h" aria-label="Head to head">
+        <h4>
+            <span>Head to head</span>
+            {hasDamage && <small className="h2h-legend" aria-hidden="true"><span><i className="dealt"/>Dealt</span><span><i className="received"/>Received</span></small>}
+        </h4>
         <div className="h2h-columns" aria-hidden="true"><span>{freeForAll ? 'Player' : 'Opponent'}</span><span>K – D</span><span>Damage</span></div>
         <ol className="h2h-list">{opponents.map((duel) => renderRow(duel))}</ol>
         {friendlyFire.length > 0 && <>
@@ -651,12 +651,24 @@ export const MatchDetailsPanel = ({details, roundsPlayed, viewerPuuid, mapId, mo
             </div> : <div className="empty-details">Round data was not supplied by the match provider.</div>}
         </div>}
 
-        {activeTab === 'performance' && <div className="tab-performance">
-            <div className="match-performance-grid">
-                {viewer ? [['Kills', viewer.kills], ['Deaths', viewer.deaths], ['Assists', viewer.assists], ['ACS', roundsPlayed ? Math.round(viewer.score / roundsPlayed) : 0], ['ADR', roundsPlayed ? Math.round(viewer.damage_made / roundsPlayed) : 0], ['Headshot %', getHeadshotPercentage(viewer)], ['K/D', viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2)]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>) : <p className="empty-details">Performance data unavailable.</p>}
-            </div>
-            {viewer && <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>}
-        </div>}
+        {activeTab === 'performance' && (viewer ? <div className="tab-performance">
+            <section className="compact-team-table perf-summary" aria-label="Your game">
+                <h4><span>Your game</span><small>{viewer.agent} · {roundsPlayed} rounds</small></h4>
+                <dl className="perf-stats">
+                    {[
+                        ['Kills', viewer.kills],
+                        ['Deaths', viewer.deaths],
+                        ['Assists', viewer.assists],
+                        ['K/D', viewer.deaths ? (viewer.kills / viewer.deaths).toFixed(2) : viewer.kills.toFixed(2)],
+                        ['ACS', roundsPlayed ? Math.round(viewer.score / roundsPlayed) : 0],
+                        ['ADR', roundsPlayed ? Math.round(viewer.damage_made / roundsPlayed) : 0],
+                        ['Headshot %', getHeadshotPercentage(viewer)],
+                        ['Damage', viewer.damage_made.toLocaleString()],
+                    ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+                </dl>
+            </section>
+            <HeadToHead details={details} viewer={viewer} freeForAll={freeForAll}/>
+        </div> : <p className="empty-details">Performance data unavailable.</p>)}
     </div>;
 };
 

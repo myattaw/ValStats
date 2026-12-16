@@ -284,38 +284,43 @@ const HeadToHead = ({details, viewer, freeForAll}: { details: MatchDetails; view
         .sort((a, b) => b.dealt - a.dealt);
     if (!opponents.length) return null;
 
-    const damage = (value: number) => hasDamage ? value.toLocaleString() : '—';
+    // One scale for every bar, so a long bar means a lot of damage, not just a lopsided duel.
+    const maxDamage = Math.max(1, ...[...opponents, ...friendlyFire].flatMap((duel) => [duel.dealt, duel.received]));
+    const pct = (value: number) => `${Math.round((value / maxDamage) * 100)}%`;
     const renderRow = (duel: Duel, friendly = false) => {
         const outcome = friendly ? 'friendly' : duel.kills > duel.deaths ? 'won' : duel.kills < duel.deaths ? 'lost' : 'even';
-        const totalDamage = duel.dealt + duel.received;
-        const dealtShare = totalDamage ? Math.round((duel.dealt / totalDamage) * 100) : 50;
-        return <tr key={duel.player.puuid} className={`h2h-row is-${outcome}`}>
-            <td className="h2h-player">
+        const name = `${duel.player.name}${duel.player.tag ? `#${duel.player.tag}` : ''}`;
+        return <li key={duel.player.puuid} className="h2h-row"
+                   aria-label={`${name}: you killed them ${duel.kills} times, they killed you ${duel.deaths} times${hasDamage ? `, ${duel.dealt} damage dealt, ${duel.received} received` : ''}`}>
+            <a className="h2h-player" href={playerUuidPath(duel.player.puuid)} title={name}>
                 {duel.player.agentIcon ? <img src={duel.player.agentIcon} alt=""/> : <span className="h2h-agent-fallback">{duel.player.agent?.[0]}</span>}
-                <a href={playerUuidPath(duel.player.puuid)}>{duel.player.name}{duel.player.tag && <i>#{duel.player.tag}</i>}</a>
-            </td>
-            <td className="num h2h-kills">{duel.kills}</td>
-            <td className="num h2h-deaths">{duel.deaths}</td>
-            <td className="num">{damage(duel.dealt)}</td>
-            <td className="num">{damage(duel.received)}</td>
-            <td className="h2h-bar-cell" aria-hidden="true">
-                {hasDamage && !friendly && <span className="h2h-bar" title={`${dealtShare}% of the damage between you`}><i style={{width: `${dealtShare}%`}}/></span>}
-            </td>
-        </tr>;
+                <span><b>{duel.player.name}</b>{duel.player.tag && <i>#{duel.player.tag}</i>}</span>
+            </a>
+            {friendly && !duel.kills && !duel.deaths
+                ? <span className="h2h-score-empty" aria-hidden="true">—</span>
+                : <span className={`h2h-score is-${outcome}`} aria-hidden="true"><b>{duel.kills}</b><i>–</i><b>{duel.deaths}</b></span>}
+            {hasDamage ? <span className="h2h-damage" aria-hidden="true">
+                <span className="h2h-num">{duel.dealt.toLocaleString()}</span>
+                <span className="h2h-meter">
+                    <span className="h2h-half dealt"><i style={{width: pct(duel.dealt)}}/></span>
+                    <span className="h2h-half received"><i style={{width: pct(duel.received)}}/></span>
+                </span>
+                <span className="h2h-num">{duel.received.toLocaleString()}</span>
+            </span> : <span className="h2h-damage-missing" aria-hidden="true">—</span>}
+        </li>;
     };
 
     return <section className="h2h" aria-label="Head to head">
-        <header><h4>Head to head</h4><small>Kills and damage between you and each {freeForAll ? 'player' : 'opponent'}</small></header>
-        <div className="h2h-scroll">
-            <table className="h2h-table">
-                <thead><tr><th>{freeForAll ? 'Player' : 'Opponent'}</th><th className="num">Kills</th><th className="num">Deaths</th><th className="num">Dealt</th><th className="num">Received</th><th className="h2h-bar-cell"><span className="sr-only">Damage share</span></th></tr></thead>
-                <tbody>{opponents.map((duel) => renderRow(duel))}</tbody>
-                {friendlyFire.length > 0 && <tbody className="h2h-friendly">
-                    <tr className="h2h-group"><th colSpan={6}>Friendly fire</th></tr>
-                    {friendlyFire.map((duel) => renderRow(duel, true))}
-                </tbody>}
-            </table>
+        <div className="h2h-head">
+            <span className="h2h-title">Head to head</span>
+            {hasDamage && <span className="h2h-legend" aria-hidden="true"><span><i className="dealt"/>Damage dealt</span><span><i className="received"/>Received</span></span>}
         </div>
+        <div className="h2h-columns" aria-hidden="true"><span>{freeForAll ? 'Player' : 'Opponent'}</span><span>K – D</span><span>Damage</span></div>
+        <ol className="h2h-list">{opponents.map((duel) => renderRow(duel))}</ol>
+        {friendlyFire.length > 0 && <>
+            <div className="h2h-subhead">Friendly fire</div>
+            <ol className="h2h-list">{friendlyFire.map((duel) => renderRow(duel, true))}</ol>
+        </>}
         {!hasDamage && <p className="h2h-note">Damage totals aren't available for this match.</p>}
     </section>;
 };

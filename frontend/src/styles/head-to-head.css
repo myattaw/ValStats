@@ -35,44 +35,73 @@
 /* ---- Performance tab: head to head ---- */
 
 .tab-performance { display: flex; flex-direction: column; }
-.h2h { margin: 0 20px 20px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(255, 255, 255, .015); }
-.h2h > header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
-.h2h > header h4 { margin: 0; color: #6ee7b7; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-.h2h > header small { color: var(--muted); font-size: 11px; }
-.h2h-scroll { overflow-x: auto; }
-.h2h-table { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
-.h2h-table th { padding: 8px 12px; color: var(--muted); font-size: 9px; font-weight: 650; letter-spacing: .08em; text-align: left; text-transform: uppercase; }
-.h2h-table td { padding: 7px 12px; border-top: 1px solid rgba(255, 255, 255, .05); color: #d5dce1; }
-.h2h-table .num { width: 76px; text-align: right; }
-.h2h-row { transition: background .15s ease; }
-.h2h-row:hover { background: rgba(255, 255, 255, .03); }
-/* Tint by who won the duel: a subtle bar on the left edge plus colored K/D. */
-.h2h-row td:first-child { box-shadow: inset 3px 0 0 transparent; }
-.h2h-row.is-won td:first-child { box-shadow: inset 3px 0 0 rgba(69, 212, 131, .75); }
-.h2h-row.is-lost td:first-child { box-shadow: inset 3px 0 0 rgba(240, 100, 104, .75); }
-.h2h-row.is-won { background: linear-gradient(90deg, rgba(69, 212, 131, .07), transparent 60%); }
-.h2h-row.is-lost { background: linear-gradient(90deg, rgba(240, 100, 104, .07), transparent 60%); }
-.h2h-row .h2h-kills { color: #4ade80; font-weight: 700; }
-.h2h-row .h2h-deaths { color: #f87171; font-weight: 700; }
-.h2h-player { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.h2h-player img, .h2h-agent-fallback { width: 26px; height: 26px; flex: none; border-radius: 5px; background: rgba(0, 0, 0, .3); object-fit: cover; }
+
+/* Sits flush in the panel under the stat tiles, separated by a hairline: no nested card. */
+.h2h { margin: 0 20px; padding: 18px 0 20px; border-top: 1px solid var(--line); }
+.h2h-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.h2h-title { color: #6ee7b7; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.h2h-legend { display: flex; gap: 14px; color: var(--muted); font-size: 10px; }
+.h2h-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.h2h-legend i { width: 8px; height: 8px; border-radius: 2px; }
+.h2h-legend i.dealt { background: #34d399; }
+.h2h-legend i.received { background: #f06468; }
+
+/* Shared grid for the column labels and every row. */
+.h2h-columns, .h2h-row { display: grid; grid-template-columns: minmax(150px, 1fr) 76px minmax(220px, 1.35fr); align-items: center; column-gap: 20px; }
+.h2h-columns { padding: 0 10px 7px; color: #6f7c86; font-size: 9px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.h2h-columns span:nth-child(2) { text-align: center; }
+.h2h-columns span:nth-child(3) { text-align: center; }
+
+.h2h-list { margin: 0; padding: 0; list-style: none; }
+.h2h-row { min-height: 44px; padding: 5px 10px; border-radius: 6px; transition: background .15s ease; }
+.h2h-row + .h2h-row { margin-top: 2px; }
+.h2h-row:nth-child(odd) { background: rgba(255, 255, 255, .018); }
+.h2h-row:hover { background: rgba(255, 255, 255, .045); }
+
+.h2h-player { min-width: 0; display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.h2h-player img, .h2h-agent-fallback { width: 30px; height: 30px; flex: none; border-radius: 6px; background: rgba(0, 0, 0, .3); object-fit: cover; }
 .h2h-agent-fallback { display: grid; place-items: center; color: var(--muted); font-size: 11px; }
-.h2h-player a { overflow: hidden; color: #e6ebee; font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.h2h-player a:hover { color: #fff; text-decoration: underline; }
-.h2h-player a i { margin-left: 3px; color: var(--muted); font-style: normal; font-weight: 500; }
-.h2h-bar-cell { width: 120px; }
-.h2h-bar { display: block; height: 5px; border-radius: 3px; overflow: hidden; background: rgba(240, 100, 104, .55); }
-.h2h-bar i { display: block; height: 100%; background: #34d399; }
-.h2h-group th { padding-top: 12px; border-top: 1px solid var(--line); }
-.h2h-row.is-friendly .h2h-kills, .h2h-row.is-friendly .h2h-deaths { color: #d5dce1; font-weight: 500; }
-.h2h-row.is-friendly { color: #b7c0c7; }
-.h2h-note { margin: 0; padding: 10px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+.h2h-player > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.h2h-player b { color: #e6ebee; font-weight: 600; }
+.h2h-player i { margin-left: 4px; color: #7d8a94; font-style: normal; font-size: 11.5px; }
+.h2h-player:hover b { color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+
+/* Duel score: kills – deaths, tinted by who came out ahead. */
+.h2h-score { justify-self: center; display: inline-flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 64px; padding: 5px 10px; border: 1px solid rgba(255, 255, 255, .07); border-radius: 6px; background: rgba(255, 255, 255, .03); font-variant-numeric: tabular-nums; }
+.h2h-score b { font-size: 14px; font-weight: 700; color: #d5dce1; }
+.h2h-score i { color: #5f6b74; font-style: normal; font-size: 12px; }
+.h2h-score.is-won { border-color: rgba(52, 211, 153, .28); background: rgba(52, 211, 153, .09); }
+.h2h-score.is-won b:first-child { color: #4ade80; }
+.h2h-score.is-lost { border-color: rgba(240, 100, 104, .28); background: rgba(240, 100, 104, .09); }
+.h2h-score.is-lost b:last-of-type { color: #f87171; }
+
+/* Diverging damage bar: dealt grows left from the centre, received grows right. */
+.h2h-damage { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.h2h-num { color: #c9d2d8; font-size: 12px; }
+.h2h-num:first-child { text-align: right; }
+.h2h-meter { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; height: 8px; }
+.h2h-half { display: flex; overflow: hidden; border-radius: 2px; background: rgba(255, 255, 255, .04); }
+.h2h-half.dealt { justify-content: flex-end; border-radius: 3px 0 0 3px; }
+.h2h-half.received { border-radius: 0 3px 3px 0; }
+.h2h-half i { display: block; height: 100%; }
+.h2h-half.dealt i { background: linear-gradient(270deg, #34d399, rgba(52, 211, 153, .55)); border-radius: 3px 0 0 3px; }
+.h2h-half.received i { background: linear-gradient(90deg, #f06468, rgba(240, 100, 104, .55)); border-radius: 0 3px 3px 0; }
+.h2h-damage-missing, .h2h-score-empty { text-align: center; color: #5f6b74; }
+
+.h2h-subhead { margin: 16px 0 6px; padding: 0 10px; color: #7d8a94; font-size: 9px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.h2h-subhead + .h2h-list .h2h-score { border-color: rgba(255, 255, 255, .06); background: transparent; }
+.h2h-note { margin: 10px 0 0; padding: 0 10px; color: var(--muted); font-size: 11px; }
 
 @media (max-width: 767px) {
-  .h2h { margin: 0 8px 8px; }
-  .h2h > header { flex-direction: column; gap: 3px; }
-  .h2h-table { min-width: 0; }
-  .h2h-table th, .h2h-table td { padding: 7px 8px; }
-  .h2h-table .num { width: 52px; }
-  .h2h-bar-cell { display: none; }
+  .h2h { margin: 0 8px; padding: 14px 0; }
+  .h2h-head { margin-bottom: 10px; }
+  .h2h-legend { gap: 10px; font-size: 9px; }
+  .h2h-player i { display: none; }
+  .h2h-columns, .h2h-row { grid-template-columns: minmax(0, 1fr) 64px 104px; column-gap: 10px; }
+  .h2h-columns, .h2h-row { padding-inline: 6px; }
+  .h2h-score { min-width: 56px; padding: 4px 6px; }
+  .h2h-damage { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .h2h-meter { display: none; }
+  .h2h-num:first-child { color: #6ee7b7; }
+  .h2h-num:last-child { color: #f9a3a6; text-align: right; }
 }

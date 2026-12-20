@@ -127,6 +127,16 @@ export function MatchHistory({
     const [isHistoryBackfilling, setIsHistoryBackfilling] = useState(false);
     const [matches, setMatches] = useState<Match[]>([]);
     const [newMatchIds, setNewMatchIds] = useState<Set<string>>(() => new Set());
+    // Arrival styling clips overflow while it runs, so drop it once the glow has faded.
+    const markArrived = useCallback((ids: string[]) => {
+        if (ids.length === 0) return;
+        setNewMatchIds((current) => new Set([...current, ...ids]));
+        window.setTimeout(() => setNewMatchIds((current) => {
+            const next = new Set(current);
+            ids.forEach((id) => next.delete(id));
+            return next;
+        }), 5500);
+    }, []);
     // Keeps "23m ago" labels current; they fall back to the date after an hour.
     const [now, setNow] = useState(() => Date.now());
     useEffect(() => {
@@ -251,12 +261,9 @@ export function MatchHistory({
 
             if (showLoading || data.length > 0) {
                 if (!showLoading) {
-                    const addedIds = data
+                    markArrived(data
                         .filter((match) => !visibleMatchIds.current.has(match.id))
-                        .map((match) => match.id);
-                    if (addedIds.length > 0) {
-                        setNewMatchIds((current) => new Set([...current, ...addedIds]));
-                    }
+                        .map((match) => match.id));
                 }
                 setMatches((currentMatches) => {
                     const currentById = new Map(currentMatches.map((match) => [match.id, match]));
@@ -293,7 +300,7 @@ export function MatchHistory({
         } finally {
             if (showLoading && generation === loadGeneration.current) setIsInitialLoading(false);
         }
-    }, [buildMatchesUrl, isSeasonMode, preloadDetails]);
+    }, [buildMatchesUrl, isSeasonMode, preloadDetails, markArrived]);
 
     useEffect(() => { historyReload.current = () => fetchInitialMatches(false); }, [fetchInitialMatches]);
 
@@ -370,12 +377,9 @@ export function MatchHistory({
                 });
                 // Only animate arrivals after a list is already visible, not the initial load.
                 if (visibleMatchIds.current.size > 0) {
-                    const addedIds = rows
+                    markArrived(rows
                         .filter((match) => !visibleMatchIds.current.has(match.id))
-                        .map((match) => match.id);
-                    if (addedIds.length > 0) {
-                        setNewMatchIds((current) => new Set([...current, ...addedIds]));
-                    }
+                        .map((match) => match.id));
                 }
                 setMatches((current) => {
                     const merged = new Map(current.map((match) => [match.id, match]));
@@ -412,7 +416,7 @@ export function MatchHistory({
                 setIsInitialLoading(false);
             }
         }
-    }, [region, playerName, playerTag, selectedAct, selectedMode, fetchInitialMatches, checkHistoryBackfill, onRefreshComplete, preloadDetails]);
+    }, [region, playerName, playerTag, selectedAct, selectedMode, fetchInitialMatches, checkHistoryBackfill, onRefreshComplete, preloadDetails, markArrived]);
 
     useEffect(() => {
         loadGeneration.current++;
@@ -575,20 +579,16 @@ export function MatchHistory({
         <section className="match-history-panel">
             <div className="match-history-heading">
                 <h3 className="text-white">Match History</h3>
+                {/* Lives in the fixed-height heading so it never moves the list. */}
+                {(isBackgroundRefreshing || isHistoryBackfilling) && matches.length > 0 && (
+                    <span className="match-history-sync" role="status" aria-live="polite">
+                        <Loader2 aria-hidden="true" />
+                        Checking for new matches
+                    </span>
+                )}
             </div>
 
             <div className="match-history-content space-y-4">
-                {(isBackgroundRefreshing || isHistoryBackfilling) && matches.length > 0 && (
-                    <div className="match-history-update-notice" role="status" aria-live="polite">
-                        <span className="match-history-update-icon" aria-hidden="true">
-                            <Loader2 />
-                        </span>
-                        <span className="match-history-update-copy">
-                            <strong>Checking for new matches</strong>
-                            <small>This list updates automatically as matches finish syncing.</small>
-                        </span>
-                    </div>
-                )}
                 {isInitialLoading || (isBackgroundRefreshing && matches.length === 0) ? (
                     <>
                         <p className="match-loading-message" role="status" aria-live="polite">
@@ -611,7 +611,9 @@ export function MatchHistory({
                                 </button>
                             </div>
                         )}
-                        {matches.map((match, index) => {
+                        {/* One flat list: day headers are their own keyed rows, so a new game
+                            slides in under its day's header instead of taking the header over. */}
+                        {matches.flatMap((match, index) => {
                             const matchDay = getMatchDay(match);
                             const previousMatchDay = index > 0 ? getMatchDay(matches[index - 1]).key : null;
                             const startsNewDay = matchDay.key !== previousMatchDay;
@@ -646,14 +648,16 @@ export function MatchHistory({
                             const modeLabel = match.modeName || match.mode || "";
                             const rrChangeColor =match.rrChange > 0 ? "text-[#4ade80]" : match.rrChange < 0 ? "text-[#f87171]" : "text-gray-400";
 
-                            return (
+                            const dayIsNew = startsNewDay && !matches.some((other) =>
+                                !newMatchIds.has(other.id) && getMatchDay(other).key === matchDay.key);
+
+                            return [
+                                startsNewDay && (
                                 <div
-                                    className={`match-day-entry${isNew ? " match-day-entry-arriving is-fresh" : ""}`}
-                                    key={match.id}
-                                    style={isNew ? {animationDelay: `${Math.min(index, 4) * 75}ms`} : undefined}
+                                    className={`match-day-divider-row${dayIsNew ? " match-arriving" : ""}`}
+                                    key={`day-${matchDay.key}`}
                                 >
-                                <div className="match-day-entry-content">
-                                {startsNewDay && (
+                                <div className="match-arriving-content">
                                     <div className="match-day-divider">
                                         <span>{matchDay.label}</span>
                                         {(() => {
@@ -669,7 +673,14 @@ export function MatchHistory({
                                             );
                                         })()}
                                     </div>
-                                )}
+                                </div>
+                                </div>
+                                ),
+                                <div
+                                    className={`match-day-entry${isNew ? " match-arriving is-fresh" : ""}`}
+                                    key={match.id}
+                                >
+                                <div className="match-arriving-content">
                                 <Collapsible
                                     open={isExpanded && !!match.details}
                                     onOpenChange={() => handleExpand(match, isExpanded)}
@@ -891,7 +902,7 @@ export function MatchHistory({
                                 </Collapsible>
                                 </div>
                                 </div>
-                            );
+                            ];
                         })}
                     </>
                 )}

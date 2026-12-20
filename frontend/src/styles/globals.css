@@ -402,8 +402,8 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid v
 .rank-card strong,.rank-copy strong { max-width:none; overflow:visible; text-overflow:clip; }
 .match-history-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }.match-history-heading h3 { margin:0; line-height:1; }
 .match-history-update-notice { display:flex; align-items:center; gap:11px; min-height:54px; padding:10px 13px; border:1px solid rgba(245,207,98,.24); border-radius:7px; background:linear-gradient(90deg,rgba(245,207,98,.1),rgba(245,207,98,.025)); color:#f5cf62; }
-.match-history-update-icon { display:grid; flex:0 0 30px; width:30px; height:30px; place-items:center; border-radius:50%; background:rgba(245,207,98,.12); }
-.match-history-update-icon svg { width:15px; height:15px; animation:status-spin 1.1s linear infinite; }
+.match-history-sync { display:inline-flex; align-items:center; gap:7px; color:#8f9aa2; font-size:11px; font-weight:600; white-space:nowrap; }
+.match-history-sync svg { width:13px; height:13px; color:#f5cf62; animation:status-spin 1.1s linear infinite; }
 .match-history-update-copy { display:flex; min-width:0; flex-direction:column; gap:2px; }
 .match-history-update-copy strong { font-size:11px; font-weight:750; letter-spacing:.035em; text-transform:uppercase; }
 .match-history-update-copy small { color:#aab3ba; font-size:10px; line-height:1.35; }
@@ -411,14 +411,20 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline:2px solid v
 .match-day-divider { display:flex; align-items:center; gap:10px; min-height:27px; padding:5px 3px 1px; color:#96a2aa; }
 .match-day-divider::after { content:""; height:1px; flex:1; background:linear-gradient(90deg,rgba(255,255,255,.13),rgba(255,255,255,.025)); }
 .match-day-divider span { flex:none; font-size:9px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; }
-.match-day-entry-arriving { display:grid; animation:match-arrival 650ms cubic-bezier(.22,1,.36,1) both; }
-.match-day-entry-arriving > .match-day-entry-content { min-height:0; overflow:hidden; }
+/* Day headers are rows of their own; they sit flush on their first game. */
+.match-history-content.space-y-4 > .match-day-divider-row { margin-bottom:0; }
+/* New rows open from zero height together, so the list slides down once. */
+.match-arriving { display:grid; animation:match-arrival 520ms cubic-bezier(.22,1,.36,1) both; }
+.match-arriving > .match-arriving-content { min-height:0; overflow:hidden; }
+/* The gap below a new card collapses with the next card's 7px margin; starting at
+   -7px cancels it, so the gap grows with the card instead of appearing at once. */
+.match-day-entry.match-arriving:has(+ .match-day-entry) { --arrival-gap:-7px; }
 @keyframes match-arrival {
-  from { grid-template-rows:0fr; opacity:0; transform:translateY(-12px); }
-  to { grid-template-rows:1fr; opacity:1; transform:translateY(0); }
+  from { grid-template-rows:0fr; opacity:0; margin-bottom:var(--arrival-gap, 0px); }
+  to { grid-template-rows:1fr; opacity:1; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .match-day-entry-arriving { animation:none; }
+  .match-arriving { animation:none; }
 }
 .timeline-panel .round-selector { gap:3px; padding:2px 0 10px; }
 .timeline-panel .round-selector:after { display:none; }

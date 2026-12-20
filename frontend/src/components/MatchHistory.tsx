@@ -303,6 +303,21 @@ export function MatchHistory({
         try {
             const baseUrl = `${API_BASE_URL}/matches/${encodeURIComponent(region)}/${encodeURIComponent(playerName)}/${encodeURIComponent(playerTag)}`;
             if (selectedAct !== "all") {
+                // A completed act backfill never contacts Henrik again, so new games
+                // arrive only through the recent refresh. Its rows are not act-filtered:
+                // wait for it to be stored, then re-read this act from the cache.
+                const recentDeadline = Date.now() + 60 * 1000;
+                while (Date.now() < recentDeadline) {
+                    const response = await fetch(baseUrl + '/recent?' + new URLSearchParams({mode: selectedMode}), {method: 'POST'});
+                    if (generation !== loadGeneration.current) return;
+                    if (!response.ok) break;
+                    const payload = await response.json();
+                    if (payload.status !== 200 || !payload.refreshing) break;
+                    await new Promise(resolve => window.setTimeout(resolve, 1500));
+                }
+                if (generation !== loadGeneration.current) return;
+                await fetchInitialMatches(false);
+
                 const encodedAct = encodeURIComponent(selectedAct);
                 const refreshResponse = await fetch(`${baseUrl}/acts/${encodedAct}/refresh`, {
                     method: "POST",

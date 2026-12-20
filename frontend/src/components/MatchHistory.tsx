@@ -313,17 +313,18 @@ export function MatchHistory({
                 // A completed act backfill never contacts Henrik again, so new games
                 // arrive only through the recent refresh. Its rows are not act-filtered:
                 // wait for it to be stored, then re-read this act from the cache.
-                const recentDeadline = Date.now() + 60 * 1000;
-                while (Date.now() < recentDeadline) {
-                    const response = await fetch(baseUrl + '/recent?' + new URLSearchParams({mode: selectedMode}), {method: 'POST'});
-                    if (generation !== loadGeneration.current) return;
-                    if (!response.ok) break;
-                    const payload = await response.json();
-                    if (payload.status !== 200 || !payload.refreshing) break;
-                    await new Promise(resolve => window.setTimeout(resolve, 1500));
-                }
-                if (generation !== loadGeneration.current) return;
-                await fetchInitialMatches(false);
+                // It runs alongside the act backfill; the worker takes two jobs at once.
+                const recentRefresh = (async () => {
+                    const recentDeadline = Date.now() + 60 * 1000;
+                    while (Date.now() < recentDeadline) {
+                        const response = await fetch(baseUrl + '/recent?' + new URLSearchParams({mode: selectedMode}), {method: 'POST'});
+                        if (generation !== loadGeneration.current || !response.ok) return;
+                        const payload = await response.json();
+                        if (payload.status !== 200 || !payload.refreshing) break;
+                        await new Promise(resolve => window.setTimeout(resolve, 1500));
+                    }
+                    if (generation === loadGeneration.current) await fetchInitialMatches(false);
+                })().catch((error) => console.error("Recent match refresh failed", error));
 
                 const encodedAct = encodeURIComponent(selectedAct);
                 const refreshResponse = await fetch(`${baseUrl}/acts/${encodedAct}/refresh`, {
@@ -331,7 +332,16 @@ export function MatchHistory({
                     headers: { "Content-Type": "application/json" },
                     body: "{}"
                 });
-                if (!refreshResponse.ok) return;
+                const refreshPayload = refreshResponse.ok ? await refreshResponse.json() : null;
+                // Nothing to poll when the act is already complete, or when the full-history
+                // sync is filling it instead (that sync reloads the list as it progresses).
+                const actQueued = refreshPayload?.data?.refreshing === true && !refreshPayload?.data?.blockedBy;
+                if (!actQueued) {
+                    await recentRefresh;
+                    if (generation !== loadGeneration.current) return;
+                    onRefreshComplete?.();
+                    return;
+                }
 
                 const deadline = Date.now() + 2 * 60 * 1000;
                 const delays = [5000, 7500, 10000];
@@ -356,6 +366,8 @@ export function MatchHistory({
                         throw new Error(`Match backfill ${state.toLowerCase()}`);
                     }
                 }
+                await recentRefresh;
+                if (generation !== loadGeneration.current) return;
                 await fetchInitialMatches(false);
                 onRefreshComplete?.();
                 return;

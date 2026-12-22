@@ -774,7 +774,7 @@ export function MatchHistory({
                                                                         <span>{rrChange > 0 ? "+" : ""}{rrChange}<span className="rr-suffix"> RR</span></span>
                                                                     </>
                                                                 ) : isRrLoading ? (
-                                                                    <><Loader2 aria-hidden="true" className="rr-loading-icon animate-spin" /><span>Loading RR</span></>
+                                                                    <><Loader2 aria-hidden="true" className="rr-loading-icon" /><span>Loading RR</span></>
                                                                 ) : (
                                                                     <><CircleHelp aria-hidden="true" /><span>RR unknown</span></>
                                                                 )}
@@ -862,7 +862,7 @@ export function MatchHistory({
 
                                                                 {isRrLoading && (
                                                                     <div className="flex shrink-0 items-center gap-1 px-2 py-1 rounded bg-black/30 text-gray-400">
-                                                                        <Loader2 aria-hidden="true" className="rr-loading-icon w-3 h-3 animate-spin" />
+                                                                        <Loader2 aria-hidden="true" className="rr-loading-icon w-3 h-3" />
                                                                         <span className="text-xs">Loading RR</span>
                                                                     </div>
                                                                 )}

@@ -3,6 +3,7 @@ package com.valstats.model.response;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.micronaut.core.annotation.Introspected;
+import io.micronaut.core.annotation.Nullable;
 import io.micronaut.serde.annotation.Serdeable;
 
 import java.util.List;
@@ -42,7 +43,7 @@ public final class MatchResponses {
             String rank,
             @JsonProperty("rank_tier") int rankTier,
             @JsonProperty("ranking_in_tier") int rankingInTier,
-            int rrChange,
+            @JsonInclude(JsonInclude.Include.ALWAYS) @Nullable Integer rrChange,
             @JsonProperty("rounds_played") int roundsPlayed,
             long adr,
             Teams teams,

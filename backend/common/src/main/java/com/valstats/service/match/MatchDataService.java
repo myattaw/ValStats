@@ -203,6 +203,11 @@ public class MatchDataService {
             String mode = normalizeMode(job.kind().substring("RECENT_VIEW#".length()));
             RecentBatch batch = refreshRecentMatches(job.puuid(), job.region(), job.name(), job.tag(), mode, false, 10);
             dynamoDbService.putRecentMatchSnapshot(job.puuid(), mode, batch.rows());
+            // RR is a separate Henrik dataset. Store it before the cooldown below, which
+            // ends the browser's polling, so the final read includes the new RR changes.
+            if ("competitive".equals(mode) || "all".equals(mode)) {
+                refreshMmrHistory(job.puuid(), job.region(), job.name(), job.tag());
+            }
             dynamoDbService.updatePlayerLastRecentMatchUpdate(job.region(), job.name(), job.tag(), mode);
             dynamoDbService.updateBackfillState(job.puuid(), syncScope, "COMPLETE", 1);
             return new BackfillResult(true, 1, false);

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MatchResponseFormatterTest {
@@ -55,5 +56,22 @@ class MatchResponseFormatterTest {
 
         assertEquals(150L, response.data().get(0).adr());
         assertEquals(24, response.data().get(0).roundsPlayed());
+    }
+
+    @Test
+    void distinguishesMissingRrFromAZeroRrChange() {
+        var matches = List.of(
+                Map.of("matchId", AttributeValue.fromS("missing")),
+                Map.of("matchId", AttributeValue.fromS("zero")),
+                Map.of("matchId", AttributeValue.fromS("loss")));
+        var mmr = List.of(
+                Map.of("matchId", AttributeValue.fromS("zero"), "rr", AttributeValue.fromN("0")),
+                Map.of("matchId", AttributeValue.fromS("loss"), "rr", AttributeValue.fromN("-17")));
+
+        var rows = formatter.formatCachedMatches(matches, mmr).data();
+
+        assertNull(rows.get(0).rrChange());
+        assertEquals(Integer.valueOf(0), rows.get(1).rrChange());
+        assertEquals(Integer.valueOf(-17), rows.get(2).rrChange());
     }
 }

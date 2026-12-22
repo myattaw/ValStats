@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronsDown, Clock, CircleHelp, Loader2, MapPin, TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronDown, ChevronsDown, Clock, CircleHelp, Loader2, MapPin, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
 import { Match } from "./Match/types/matchTypes";
 import {
@@ -27,10 +27,10 @@ function normalizeMatch(raw: Match & Record<string, any>): Match {
             : 0;
 
     const server = raw.server ?? raw.cluster ?? raw.meta?.cluster;
-    const suppliedRrChange = raw.rrChange ?? raw.rr_change ?? raw.mmr_change_to_last_game ?? 0;
-    const numericRrChange = Number(suppliedRrChange);
+    const suppliedRrChange = raw.rrChange ?? raw.rr_change ?? raw.mmr_change_to_last_game ?? null;
+    const numericRrChange = suppliedRrChange === null ? null : Number(suppliedRrChange);
 
-    return {...raw, adr, server, rrChange: Number.isFinite(numericRrChange) ? numericRrChange : 0};
+    return {...raw, adr, server, rrChange: Number.isFinite(numericRrChange) ? numericRrChange : null};
 }
 
 function getMatchDate(dateRaw: number, timestamp?: string) {
@@ -658,7 +658,8 @@ export function MatchHistory({
                                 : "text-[#f87171]";
                             const isUnrated = Boolean(match.mode) && match.mode !== "competitive";
                             const modeLabel = match.modeName || match.mode || "";
-                            const rrChangeColor =match.rrChange > 0 ? "text-[#4ade80]" : match.rrChange < 0 ? "text-[#f87171]" : "text-gray-400";
+                            const rrChange = match.rrChange;
+                            const rrChangeColor = rrChange !== null && rrChange > 0 ? "text-[#4ade80]" : rrChange !== null && rrChange < 0 ? "text-[#f87171]" : "text-gray-400";
 
                             const dayIsNew = startsNewDay && !matches.some((other) =>
                                 !newMatchIds.has(other.id) && getMatchDay(other).key === matchDay.key);
@@ -765,10 +766,10 @@ export function MatchHistory({
                                                                 <span className="rank-name-compact" aria-label={getRankName(match)}>{getCompactRankName(match)}</span>
                                                             </span>
                                                             <span className={`match-rr-change ${rrChangeColor}`}>
-                                                                {match.rrChange !== 0 ? (
+                                                                {rrChange !== null ? (
                                                                     <>
-                                                                        {match.rrChange > 0 ? <TrendingUp /> : <TrendingDown />}
-                                                                        <span>{match.rrChange > 0 ? "+" : ""}{match.rrChange}<span className="rr-suffix"> RR</span></span>
+                                                                        {rrChange > 0 ? <TrendingUp /> : rrChange < 0 ? <TrendingDown /> : <Minus />}
+                                                                        <span>{rrChange > 0 ? "+" : ""}{rrChange}<span className="rr-suffix"> RR</span></span>
                                                                     </>
                                                                 ) : (
                                                                     <><CircleHelp aria-hidden="true" /><span>RR unknown</span></>
@@ -855,18 +856,20 @@ export function MatchHistory({
                                                                     </span>
                                                                 </div>
 
-                                                                {match.rrChange !== 0 && (
+                                                                {rrChange !== null && (
                                                                     <div
                                                                         className={`flex shrink-0 items-center gap-1 px-2 py-1 rounded bg-black/30 ${rrChangeColor}`}
                                                                     >
-                                                                        {match.rrChange > 0 ? (
+                                                                        {rrChange > 0 ? (
                                                                             <TrendingUp className="w-3 h-3" />
-                                                                        ) : (
+                                                                        ) : rrChange < 0 ? (
                                                                             <TrendingDown className="w-3 h-3" />
+                                                                        ) : (
+                                                                            <Minus className="w-3 h-3" />
                                                                         )}
                                                                         <span className="text-xs">
-                                                                            {match.rrChange > 0 ? "+" : ""}
-                                                                            {match.rrChange}<span className="rr-suffix"> RR</span>
+                                                                            {rrChange > 0 ? "+" : ""}
+                                                                            {rrChange}<span className="rr-suffix"> RR</span>
                                                                         </span>
                                                                     </div>
                                                                 )}

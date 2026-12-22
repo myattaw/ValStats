@@ -107,7 +107,8 @@ public class MatchResponseFormatter {
         int assists = getInt(match, "assists");
         String kda = kills + "/" + deaths + "/" + assists;
 
-        int rr = mmr != null ? getInt(mmr, "rr") : 0;
+        // Null means RR is not known yet; zero is a real result.
+        Integer rr = mmr != null && mmr.containsKey("rr") ? Integer.valueOf(getInt(mmr, "rr")) : null;
 
 
         int rankingInTier = mmr != null ? getInt(mmr, "ranking_in_tier") : 0;

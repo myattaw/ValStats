@@ -302,6 +302,9 @@ class MatchDataServiceTest {
         ((Map<?, ?>) full.get("metadata")).remove("season_id");
         when(api.getRecentMatchesByMode("na", "Player", "Tag", 10, 0, "competitive"))
                 .thenReturn(Map.of("status", 200, "data", List.of(full)));
+        when(api.getMMRHistory("na", "Player", "Tag")).thenReturn(Map.of("data", List.of(
+                Map.of("match_id", "m1", "mmr_change_to_last_game", -17, "date_raw", 1000))));
+        when(dynamo.getMmrHistoryImportedAt("p1")).thenReturn(java.time.Instant.now().getEpochSecond());
         var service = new MatchDataService(dynamo, api, new MatchResponseFormatter(), processor,
                 new HenrikApiRequestQueue(100_000, 10, 0, 1), cache);
         var job = RefreshJob.recentView("p1", "na", "Player", "Tag", "competitive");
@@ -311,9 +314,13 @@ class MatchDataServiceTest {
         order.verify(dynamo).updateBackfillState("p1", "RECENT_VIEW#competitive", "RUNNING", 1);
         order.verify(dynamo).putRecentMatchSnapshot(eq("p1"), eq("competitive"), argThat(items ->
                 items.size() == 1 && "m1".equals(items.get(0).get("matchId").s())));
+        // RR must be stored before the cooldown stops the browser polling.
+        order.verify(dynamo).storeMMREntry(argThat(entry ->
+                "m1".equals(entry.matchId()) && entry.rrChange() == -17), eq("p1"));
         order.verify(dynamo).updatePlayerLastRecentMatchUpdate("na", "Player", "Tag", "competitive");
         order.verify(dynamo).updateBackfillState("p1", "RECENT_VIEW#competitive", "COMPLETE", 1);
         verify(api).getRecentMatchesByMode("na", "Player", "Tag", 10, 0, "competitive");
+        verify(api).getMMRHistory("na", "Player", "Tag");
         verifyNoMoreInteractions(api);
         when(dynamo.getRecentMatchSnapshot("p1", "competitive")).thenReturn(java.util.Optional.of(rows));
         var result = service.getRecentMatchHistory("p1", "na", "Player", "Tag", "competitive", false);
@@ -324,6 +331,41 @@ class MatchDataServiceTest {
         verify(processor, never()).processRecentMatchSummary(any(), any());
         service.markBackfillFailed(job);
         verify(dynamo).updateBackfillState("p1", "RECENT_VIEW#competitive", "FAILED", 1);
+    }
+
+    @Test
+    void recentViewRefreshesRrOnlyForModesThatCanContainCompetitiveGames() {
+        for (String mode : List.of("all", "competitive", "unrated")) {
+            var api = mock(ValorantApiClient.class);
+            Map<String, Object> empty = Map.of("status", 200, "data", List.of());
+            when(api.getRecentMatches(any(), any(), any(), any(), any())).thenReturn(empty);
+            when(api.getRecentMatchesByMode(any(), any(), any(), any(), any(), any())).thenReturn(empty);
+            var service = new MatchDataService(mock(DynamoDbService.class), api, new MatchResponseFormatter(),
+                    mock(MatchProcessor.class), new HenrikApiRequestQueue(100_000, 10, 0, 1), mock(FullMatchCache.class));
+
+            service.processBackfill(RefreshJob.recentView("p1", "na", "Player", "Tag", mode));
+
+            verify(api, times("unrated".equals(mode) ? 0 : 1)).getMMRHistory("na", "Player", "Tag");
+        }
+    }
+
+    @Test
+    void recentViewStillCompletesWhenRrRefreshFails() {
+        var api = mock(ValorantApiClient.class);
+        var dynamo = mock(DynamoDbService.class);
+        when(api.getRecentMatchesByMode("na", "Player", "Tag", 10, 0, "competitive"))
+                .thenReturn(Map.of("status", 200, "data", List.of()));
+        when(api.getMMRHistory(any(), any(), any())).thenThrow(new IllegalStateException("unavailable"));
+        when(dynamo.getMmrHistoryImportedAt("p1")).thenReturn(java.time.Instant.now().getEpochSecond());
+        var service = new MatchDataService(dynamo, api, new MatchResponseFormatter(),
+                mock(MatchProcessor.class), new HenrikApiRequestQueue(100_000, 10, 0, 1), mock(FullMatchCache.class));
+
+        assertTrue(service.processBackfill(
+                RefreshJob.recentView("p1", "na", "Player", "Tag", "competitive")).complete());
+
+        verify(api).getMMRHistory("na", "Player", "Tag");
+        verify(dynamo).updatePlayerLastRecentMatchUpdate("na", "Player", "Tag", "competitive");
+        verify(dynamo).updateBackfillState("p1", "RECENT_VIEW#competitive", "COMPLETE", 1);
     }
 
     @Test

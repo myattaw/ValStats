@@ -88,7 +88,8 @@ export interface Match {
     rank: string;
     ranking_in_tier: number;
     rank_tier: number;
-    rrChange: number;
+    /** Null when RR is not known yet; 0 is a real result. */
+    rrChange: number | null;
     rounds_played: number;
     players?: PlayerStats[];
     details?: MatchDetails;
